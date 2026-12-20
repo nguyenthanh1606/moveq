@@ -23,6 +23,8 @@
   color-scheme: light dark;
   --glow-lightness: 82%;
   --glow-alpha: 0.55;
+  --tint-saturation: 45%;
+  --tint-lightness: 96%;
 }
 
 /* Dark theme follows the OS setting; components only use the tokens above, so this is the whole switch. */
@@ -43,6 +45,8 @@
     --color-danger-bg: rgb(248 113 113 / 0.12);
     --glow-lightness: 32%;
     --glow-alpha: 0.5;
+    --tint-saturation: 18%;
+    --tint-lightness: 9%;
   }
 }
 
@@ -54,11 +58,11 @@ body {
 
 h1, h2 { text-wrap: balance; }
 
-/* Per-event tint at the top of the page, driven by --hue set inline. */
+/* Per-event page theme, driven by --hue set inline: a soft glow on top of a page tinted in the event's colour. */
 .event-glow {
   background:
     radial-gradient(60rem 22rem at 50% -6rem, hsl(var(--hue) 85% var(--glow-lightness) / var(--glow-alpha)), transparent 70%),
-    var(--color-canvas);
+    hsl(var(--hue) var(--tint-saturation) var(--tint-lightness));
 }
 
 /* Gentle drift for the landing-page posters; skipped when the user prefers reduced motion. */

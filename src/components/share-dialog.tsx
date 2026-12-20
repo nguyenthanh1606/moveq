@@ -3,6 +3,7 @@
 
 import QRCode from "qrcode";
 import { useRef, useState } from "react";
+import { Dialog } from "./dialog";
 
 export function ShareButton({
   path,
@@ -53,63 +54,39 @@ export function ShareButton({
         </button>
       )}
 
-      <dialog
-        ref={dialog}
-        aria-labelledby="share-title"
-        onClick={(e) => e.target === dialog.current && dialog.current.close()}
-        className="m-auto w-[min(92vw,380px)] rounded-2xl bg-surface p-0 shadow-2xl ring-1 ring-ink/10 backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
-      >
-        <div className="p-5">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h2 id="share-title" className="text-lg font-semibold tracking-tight">
-                Share event
-              </h2>
-              <p className="truncate text-sm text-muted">{title}</p>
-            </div>
-            <button
-              type="button"
-              onClick={() => dialog.current?.close()}
-              aria-label="Close"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/[0.06] hover:text-ink"
-            >
-              ✕
-            </button>
-          </div>
-
-          <div className="mx-auto mt-5 grid aspect-square w-48 place-items-center rounded-xl bg-white p-3 ring-1 ring-line">
-            {qr ? (
-              <div
-                role="img"
-                aria-label="QR code for the event link"
-                className="size-full [&>svg]:size-full"
-                // SVG markup generated locally by the qrcode library from our own URL.
-                dangerouslySetInnerHTML={{ __html: qr }}
-              />
-            ) : (
-              <div className="size-full animate-pulse rounded-lg bg-ink/[0.04]" />
-            )}
-          </div>
-          <p className="mt-2 text-center text-xs text-muted">Scan to open on a phone</p>
-
-          <div className="mt-5 flex items-center gap-2 rounded-lg bg-ink/[0.04] p-1.5 pl-3">
-            <input
-              readOnly
-              value={url}
-              aria-label="Event link"
-              onFocus={(e) => e.currentTarget.select()}
-              className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-ink/80 outline-none"
+      <Dialog ref={dialog} title="Share event" subtitle={title}>
+        <div className="mx-auto mt-5 grid aspect-square w-48 place-items-center rounded-xl bg-white p-3 ring-1 ring-line">
+          {qr ? (
+            <div
+              role="img"
+              aria-label="QR code for the event link"
+              className="size-full [&>svg]:size-full"
+              // SVG markup generated locally by the qrcode library from our own URL.
+              dangerouslySetInnerHTML={{ __html: qr }}
             />
-            <button
-              type="button"
-              onClick={copy}
-              className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink transition hover:bg-ink/85"
-            >
-              {copied ? "Copied ✓" : "Copy"}
-            </button>
-          </div>
+          ) : (
+            <div className="size-full animate-pulse rounded-lg bg-ink/[0.04]" />
+          )}
         </div>
-      </dialog>
+        <p className="mt-2 text-center text-xs text-muted">Scan to open on a phone</p>
+
+        <div className="mt-5 flex items-center gap-2 rounded-lg bg-ink/[0.04] p-1.5 pl-3">
+          <input
+            readOnly
+            value={url}
+            aria-label="Event link"
+            onFocus={(e) => e.currentTarget.select()}
+            className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-ink/80 outline-none"
+          />
+          <button
+            type="button"
+            onClick={copy}
+            className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink transition hover:bg-ink/85"
+          >
+            {copied ? "Copied ✓" : "Copy"}
+          </button>
+        </div>
+      </Dialog>
     </>
   );
 }
