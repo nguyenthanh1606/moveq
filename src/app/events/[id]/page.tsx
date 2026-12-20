@@ -1,5 +1,6 @@
 // Event page: details, seats left, registration card, attendee list and waitlist.
 import { notFound } from "next/navigation";
+import { ShareButton } from "@/components/share-dialog";
 import { Avatar, Cover, DateChip } from "@/components/ui";
 import { getDb } from "@/lib/db";
 import { hueOf, when } from "@/lib/format";
@@ -27,6 +28,9 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
 
         <div>
           <h1 className="text-[2.5rem] leading-[1.08] font-semibold tracking-tight">{event.title}</h1>
+          <div className="mt-3">
+            <ShareButton path={`/events/${event.id}`} title={event.title} />
+          </div>
 
           <div className="mt-6 space-y-4">
             <div className="flex items-center gap-3">

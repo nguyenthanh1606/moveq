@@ -7,6 +7,9 @@ const shortDate = fmt({ weekday: "short", month: "short", day: "numeric" });
 const time = fmt({ hour: "numeric", minute: "2-digit" });
 const month = fmt({ month: "short" });
 const day = fmt({ day: "numeric" });
+const weekday = fmt({ weekday: "long" });
+const monthDay = fmt({ month: "short", day: "numeric" });
+const dayKey = fmt({ year: "numeric", month: "2-digit", day: "2-digit" });
 
 export function when(iso: string) {
   const d = new Date(iso);
@@ -16,6 +19,10 @@ export function when(iso: string) {
     time: time.format(d),
     month: month.format(d).toUpperCase(),
     day: day.format(d),
+    weekday: weekday.format(d),
+    monthDay: monthDay.format(d),
+    /** Calendar day in the app timezone, for grouping. */
+    key: dayKey.format(d),
   };
 }
 

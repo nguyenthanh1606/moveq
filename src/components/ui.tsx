@@ -2,7 +2,7 @@
 import { hueOf, initials, when } from "@/lib/format";
 
 /** Generated cover art in the event's own color, standing in for an uploaded image. */
-export function Cover({ id, title, size = "lg" }: { id: string; title: string; size?: "lg" | "sm" }) {
+export function Cover({ id, title, size = "lg" }: { id: string; title: string; size?: "lg" | "sm" | "thumb" }) {
   const h = hueOf(id);
   const bg = {
     background: `radial-gradient(circle at 78% 18%, hsl(${(h + 40) % 360} 95% 78%), transparent 55%),
@@ -11,6 +11,13 @@ export function Cover({ id, title, size = "lg" }: { id: string; title: string; s
   };
   if (size === "sm") {
     return <div aria-hidden className="size-16 shrink-0 rounded-lg ring-1 ring-black/5" style={bg} />;
+  }
+  if (size === "thumb") {
+    return (
+      <div aria-hidden className="flex aspect-square w-full items-end rounded-lg p-2 ring-1 ring-black/5" style={bg}>
+        <span className="line-clamp-3 text-[11px] leading-tight font-semibold text-white drop-shadow-sm">{title}</span>
+      </div>
+    );
   }
   return (
     <div
@@ -34,12 +41,12 @@ export function DateChip({ iso }: { iso: string }) {
   );
 }
 
-export function Avatar({ name, seed }: { name: string; seed: string }) {
+export function Avatar({ name, seed, size = "md" }: { name: string; seed: string; size?: "sm" | "md" }) {
   const h = hueOf(seed);
   return (
     <span
       aria-hidden
-      className="grid size-7 shrink-0 place-items-center rounded-full text-[11px] font-semibold"
+      className={`grid shrink-0 place-items-center rounded-full font-semibold ${size === "sm" ? "size-6 text-[9px] tracking-tighter" : "size-7 text-[11px]"}`}
       style={{ background: `hsl(${h} 70% 90%)`, color: `hsl(${h} 55% 32%)` }}
     >
       {initials(name)}
