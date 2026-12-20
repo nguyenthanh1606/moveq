@@ -1,4 +1,5 @@
 // Discover page: soonest events up top, then every event on a dated timeline with an Upcoming / Past switch.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ShareButton } from "@/components/share-dialog";
 import { Avatar, Cover } from "@/components/ui";
@@ -8,6 +9,12 @@ import { readMine } from "@/lib/mine";
 import { getTicket, listEvents, type EventSummary, type Ticket } from "@/lib/seats";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Discover events",
+  description: "Browse upcoming small events with limited seats. Grab a seat while it's open, or join the fair waitlist.",
+  alternates: { canonical: "/events" },
+};
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const past = (await searchParams).period === "past";
@@ -39,7 +46,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   return (
     <main className="mx-auto max-w-[820px] px-5 pt-10 pb-24">
       <h1 className="text-[2rem] font-semibold tracking-tight">Discover events</h1>
-      <p className="mt-2 max-w-xl text-lg text-muted">
+      <p className="reveal mt-2 max-w-xl text-lg text-muted">
         Small meetups with real seats. Grab one while it&rsquo;s open, or join the line — it moves on its own.
       </p>
 
@@ -94,14 +101,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
             </div>
             <a
               href="#all-events"
-              className="rounded-lg bg-ink/[0.05] px-3 py-1.5 text-sm font-medium text-muted transition hover:bg-ink/[0.09] hover:text-ink"
+              className="rounded-lg bg-ink/[0.05] px-3 py-2 text-sm font-medium text-muted transition hover:bg-ink/[0.09] hover:text-ink"
             >
               View all →
             </a>
           </div>
           <ul className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
-            {featured.map((e) => (
-              <li key={e.id}>
+            {featured.map((e, i) => (
+              <li key={e.id} className="reveal" style={{ "--i": i + 1 } as React.CSSProperties}>
                 <FeaturedRow event={e} now={now} />
               </li>
             ))}
@@ -120,7 +127,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               key={t.label}
               href={t.href}
               aria-current={t.active ? "page" : undefined}
-              className={`rounded-md px-3 py-1 transition ${t.active ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              className={`rounded-md px-3 py-1.5 transition ${t.active ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
             >
               {t.label}
             </Link>
@@ -194,7 +201,7 @@ function FeaturedRow({ event: e, now }: { event: EventSummary; now: Date }) {
 function DayGroup({ iso, events, last, past }: { iso: string; events: EventSummary[]; last: boolean; past: boolean }) {
   const w = when(iso);
   return (
-    <li className="relative grid gap-3 pb-8 md:grid-cols-[140px_1fr] md:gap-0">
+    <li className="reveal-on-scroll relative grid gap-3 pb-8 md:grid-cols-[140px_1fr] md:gap-0">
       {/* Timeline rail: a dot per day, joined by a dashed line (desktop only). */}
       <span aria-hidden className="absolute top-2.5 left-[147px] hidden size-2 rounded-full bg-faint md:block" />
       {!last && (

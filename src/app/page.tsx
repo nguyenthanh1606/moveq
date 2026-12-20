@@ -1,4 +1,5 @@
 // Landing page: headline, calls to action and a wall of event posters (real events first).
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Poster } from "@/components/ui";
 import { getDb } from "@/lib/db";
@@ -6,6 +7,8 @@ import { when } from "@/lib/format";
 import { listEvents } from "@/lib/seats";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 // Where posters float on wide screens; tuned to keep the centre column clear for the headline.
 const SLOTS = [
@@ -47,7 +50,7 @@ export default async function Landing() {
   });
 
   return (
-    <div className="-mt-14 overflow-hidden bg-surface pt-14">
+    <main className="-mt-14 overflow-hidden bg-surface pt-14">
       <section className="relative isolate flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-5 py-16">
         {/* Desktop: posters scattered around the headline. */}
         <div className="absolute inset-0 -z-10 hidden lg:block">
@@ -55,7 +58,8 @@ export default async function Landing() {
             const { w, ...pos } = SLOTS[i];
             const card = <Poster id={p.id} title={p.title} kicker={p.kicker} variant={i} />;
             return (
-              <div key={p.key} className="drift absolute" style={{ ...pos, width: w, animationDelay: `${-i * 0.7}s` }}>
+              <div key={p.key} className="reveal absolute" style={{ ...pos, width: w, animationDelay: `${i * 70}ms` }}>
+                <div className="drift" style={{ animationDelay: `${-i * 0.7}s` }}>
                 {p.href ? (
                   <Link href={p.href} title={p.title} className="block transition hover:-translate-y-1 hover:scale-[1.03]">
                     {card}
@@ -63,6 +67,7 @@ export default async function Landing() {
                 ) : (
                   <div aria-hidden>{card}</div>
                 )}
+                </div>
               </div>
             );
           })}
@@ -75,15 +80,15 @@ export default async function Landing() {
           {posters.slice(0, 3).map((p, i) => (
             <div
               key={p.key}
-              className="w-28 first:-mr-4 last:-ml-4 even:z-10 even:-translate-y-3"
-              style={{ rotate: `${(i - 1) * 7}deg` }}
+              className="reveal w-28 first:-mr-4 last:-ml-4 even:z-10 even:-translate-y-3"
+              style={{ rotate: `${(i - 1) * 7}deg`, "--i": i } as React.CSSProperties}
             >
               <Poster id={p.id} title={p.title} kicker={p.kicker} variant={i} />
             </div>
           ))}
         </div>
 
-        <p className="text-2xl font-semibold tracking-tight text-faint">
+        <p className="reveal text-2xl font-semibold tracking-tight text-faint">
           seats<span className="text-xl">*</span>
         </p>
         <h1 className="mt-4 text-center text-[clamp(3.25rem,8vw,6.75rem)] leading-[0.95] font-semibold tracking-[-0.045em]">
@@ -94,20 +99,21 @@ export default async function Landing() {
             fairly.
           </span>
         </h1>
-        <p className="mt-6 max-w-md text-center text-lg text-pretty text-muted">
+        <p className="reveal mt-6 max-w-md text-center text-lg text-pretty text-muted" style={{ "--i": 2 } as React.CSSProperties}>
           Set a capacity, share one link. When it&rsquo;s full, people join a waitlist — and when someone drops out,
           the next in line gets the seat automatically.
         </p>
         <Link
           href="/events/new"
-          className="mt-9 rounded-full bg-ink px-6 py-3.5 text-lg font-medium text-on-ink shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-ink/90"
+          style={{ "--i": 3 } as React.CSSProperties}
+          className="reveal mt-9 rounded-full bg-ink px-6 py-3.5 text-lg font-medium text-on-ink shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-ink/90"
         >
           Create your event
         </Link>
-        <Link href="/events" className="group mt-5 font-medium text-muted transition hover:text-ink">
+        <Link href="/events" style={{ "--i": 4 } as React.CSSProperties} className="reveal group mt-5 font-medium text-muted transition hover:text-ink">
           Browse events <span className="inline-block transition group-hover:translate-x-0.5">→</span>
         </Link>
       </section>
-    </div>
+    </main>
   );
 }

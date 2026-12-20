@@ -1,4 +1,5 @@
 // Event page: cover and guest list on the left; title, date, seats and the registration card on the right.
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShareButton } from "@/components/share-dialog";
@@ -10,6 +11,24 @@ import { getEventView, getTicket, type Attendee, type EventView } from "@/lib/se
 import { RegisterButton } from "./register";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const view = await getEventView(await getDb(), id);
+  if (!view) return { title: "Event not found", robots: { index: false } };
+  const { event, seatsLeft, isPast } = view;
+  const w = when(event.starts_at);
+  const status = isPast ? "This event has ended." : seatsLeft > 0 ? `${seatsLeft} of ${event.capacity} seats left.` : "Full — join the waitlist.";
+  const description = `${w.long}, ${w.time}. ${status}`;
+  const path = `/events/${event.id}`;
+  return {
+    title: event.title,
+    description,
+    alternates: { canonical: path },
+    openGraph: { type: "article", url: path, title: event.title, description },
+    twitter: { title: event.title, description },
+  };
+}
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -33,7 +52,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
           </div>
         </aside>
 
-        <div>
+        <div className="reveal" style={{ "--i": 1 } as React.CSSProperties}>
           <h1 className="text-[2.25rem] leading-[1.08] font-bold tracking-tight md:text-[2.6rem]">{event.title}</h1>
           <div className="mt-3">
             <ShareButton path={`/events/${event.id}`} title={event.title} />

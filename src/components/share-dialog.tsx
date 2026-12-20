@@ -1,7 +1,6 @@
 // Share button that opens a dialog with the event link (copyable) and a QR code.
 "use client";
 
-import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./dialog";
 
@@ -57,7 +56,10 @@ export function QrLink({ url, label }: { url: string; label: string }) {
 
   useEffect(() => {
     let live = true;
-    QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then((svg) => live && setQr(svg));
+    // Loaded on demand: the QR library is the biggest client dependency and only needed once a dialog opens.
+    import("qrcode")
+      .then((QRCode) => QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }))
+      .then((svg) => live && setQr(svg));
     return () => {
       live = false;
     };

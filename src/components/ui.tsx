@@ -3,14 +3,17 @@ import { googleCalendarUrl } from "@/lib/calendar";
 import { hueOf, initials, when } from "@/lib/format";
 import type { EventRow } from "@/lib/seats";
 
+/** Cover gradient for a hue; split into image + colour so the OG image renderer can read it too. */
+export function coverBackground(h: number) {
+  return {
+    backgroundImage: `radial-gradient(circle at 78% 18%, hsl(${(h + 40) % 360} 95% 78%), transparent 55%), radial-gradient(circle at 12% 95%, hsl(${(h + 330) % 360} 90% 60%), transparent 60%)`,
+    backgroundColor: `hsl(${h} 70% 48%)`,
+  };
+}
+
 /** Generated cover art in the event's own color, standing in for an uploaded image. */
 export function Cover({ id, title, size = "lg" }: { id: string; title: string; size?: "lg" | "sm" | "thumb" }) {
-  const h = hueOf(id);
-  const bg = {
-    background: `radial-gradient(circle at 78% 18%, hsl(${(h + 40) % 360} 95% 78%), transparent 55%),
-                 radial-gradient(circle at 12% 95%, hsl(${(h + 330) % 360} 90% 60%), transparent 60%),
-                 hsl(${h} 70% 48%)`,
-  };
+  const bg = coverBackground(hueOf(id));
   if (size === "sm") {
     return <div aria-hidden className="size-16 shrink-0 rounded-lg ring-1 ring-ink/10" style={bg} />;
   }

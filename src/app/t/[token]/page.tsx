@@ -10,7 +10,7 @@ import { CancelTicket, TicketQr } from "./client";
 
 export const dynamic = "force-dynamic";
 // The URL is a bearer secret: keep it out of search engines and outgoing Referer headers.
-export const metadata: Metadata = { title: "Your spot · Seats", robots: { index: false }, referrer: "no-referrer" };
+export const metadata: Metadata = { title: "Your spot", robots: { index: false }, referrer: "no-referrer" };
 
 export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
