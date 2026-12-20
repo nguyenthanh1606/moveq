@@ -12,11 +12,12 @@ export const dynamic = "force-dynamic";
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const past = (await searchParams).period === "past";
   const now = new Date();
-  const db = getDb();
-  const all = listEvents(db);
+  const db = await getDb();
+  const all = await listEvents(db);
   const byStart = (a: { starts_at: string }, b: { starts_at: string }) => a.starts_at.localeCompare(b.starts_at);
-  const myTickets = (await readMine("tickets"))
-    .map((token) => ({ token, ticket: getTicket(db, token) }))
+  const myTickets = (
+    await Promise.all((await readMine("tickets")).map(async (token) => ({ token, ticket: await getTicket(db, token) })))
+  )
     .filter((t): t is { token: string; ticket: Ticket } => !!t.ticket && t.ticket.status !== "cancelled")
     .sort((a, b) => byStart(a.ticket.event, b.ticket.event));
   const hostedIds = await readMine("hosted");

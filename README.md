@@ -1,102 +1,143 @@
 # Seats
 
-A small event sign-up app: organizers create events with limited capacity, attendees sign up, a full
-event puts new attendees on a waitlist, and when someone cancels the first person in line is promoted
-automatically.
+Seats is a small event sign-up app. Organizers create events with a fixed capacity, attendees reserve a seat or join the waitlist, and cancelling a confirmed seat automatically promotes the first person waiting.
 
-The UI takes cues from [Luma](https://luma.com): a two-column event page with a cover, a calendar date
-chip and a "Registration" card, and a per-event accent color.
+## Setup
 
-## Run it
-
-Requires Node 20.9+.
+Use Node.js 22.12+ (22.x) or 24.x and npm. The app stores data with `@libsql/client`: a local SQLite file in development, Turso when deployed. Next.js also fetches Geist fonts from Google during development and production builds, so internet access is needed for that step.
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-Open http://localhost:3000 for the landing page, or /events for the list. On first start, the SQLite database is created at `data/seats.db` and
-seeded with four events: one with seats left, one full with a waitlist, one mostly empty, and one in
-the past. Delete the `data/` folder to start fresh.
+Open [http://localhost:3000](http://localhost:3000). Use **Discover** to browse events and **Create event** to add one. After installation, `npm run dev` starts the app.
+
+The first database access creates `data/seats.db` and seeds four events when the events table is empty. Data persists between restarts. To use another database, set `TURSO_DATABASE_URL` to a `file:` path or a Turso URL (with `TURSO_AUTH_TOKEN` for Turso).
 
 ```bash
-npm test          # domain tests (Vitest)
-npm run typecheck
+TURSO_DATABASE_URL=file:data/demo.db npm run dev
 ```
 
-### Try the main flow
-1. Open **Sunday Run Club** (full). Sign up and you land on your ticket page showing your waitlist position.
-2. **Create event** with capacity 1. Sign up as A (confirmed), then as B (waitlisted).
-3. Open A's ticket link and **Cancel my seat**. B's ticket now says "You're in", and the event page shows B as going.
+### Deploy on Vercel
+
+Vercel's disk does not keep data, so a deployment needs a Turso database. Set `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN` in the Vercel project (the Turso integration in the Vercel Marketplace adds both). The first request creates the tables and seeds the demo events.
+
+For a production build, run `npm run build`, then `npm start`.
+
+### Try the waitlist
+
+1. Create a future event with capacity 1.
+2. Register as A, then register as B with a different email. A is confirmed and B sees their waitlist position.
+3. Open A's ticket and choose **Cancel my seat**. The dialog cancels automatically after five seconds unless you keep the ticket or close the dialog.
+4. Open B's ticket again. It now shows a confirmed seat. Tickets created in the current browser also appear under **Your tickets** on Discover.
+
+The seeded Sunday Run Club is already full. Seeded registrations have no ticket links available for cancellation, so use a new event to exercise the full flow.
+
+### Time settings
+
+Dates are stored as UTC instants. By default, display uses the server's local timezone. `APP_TIMEZONE` changes the display timezone, while the date-time form is interpreted using the local timezone of the browser and server during validation and submission. Keep those timezones aligned when testing. On macOS or Linux, for example,
+
+```bash
+TZ=Asia/Ho_Chi_Minh APP_TIMEZONE=Asia/Ho_Chi_Minh npm run dev
+```
 
 ## Assumptions
 
-- **No accounts.** Anyone can create an event, and anyone can sign up. Auth for organizers was out of scope for the time box.
-- **Cancelling uses a private ticket link.** After signing up, each attendee gets a link (`/t/<token>`) where they can see their status and cancel. Without a login, this stops anyone else from cancelling someone's seat just by knowing their email. Only a SHA-256 hash of the token is stored.
-- **One active sign-up per email per event**, compared case-insensitively. An attendee who cancels can sign up again but goes to the back of the line.
-- **Waitlisted people can cancel too.** They leave the line and everyone behind them moves up. Only cancelling a *confirmed* seat promotes someone.
-- **Promotion is instant and automatic.** The promoted attendee doesn't have to accept. They see it on their ticket page. There is no email notification.
-- **Waitlist order is first come, first served**, by insertion order (an autoincrement id, not a timestamp, so two sign-ups in the same millisecond can't tie).
-- **Sign-up asks for name, email and phone**, and all three are required. Phone accepts a Vietnamese local number (`0901 234 567`) or an international one (`+84 901 234 567`). Spaces, dots, dashes and parentheses are stripped before saving.
-- **The public page shows names only**, never emails or phone numbers.
-- **Sign-ups close when the event starts.** Past events stay visible and read-only.
-- **Capacity can't be changed after creation**, and events can't be edited or deleted. This keeps the invariant simple: a seat only frees up through a cancellation.
-- **Times use the server's timezone** for both input (`datetime-local`) and display. Set `APP_TIMEZONE` (e.g. `Asia/Ho_Chi_Minh`) to override it.
+- Anyone can create an event or register. There are no accounts.
+- A registration requires a name, email and phone number. Phone input accepts a Vietnamese local number or an international number beginning with `+`. Formatting separators are removed.
+- An email can have one active registration per event, ignoring case. After cancellation, the attendee can register again at the back of the line.
+- The waitlist is first come, first served by insertion order. Leaving the waitlist does not promote anyone. Cancelling a confirmed seat promotes the earliest waiting attendee immediately.
+- Each attendee receives a ticket link to view their status and cancel. Anyone with the link can cancel that ticket. The current browser also remembers recent tickets and hosted events.
+- Registration closes when the event starts. Past events remain visible. Events cannot be edited or deleted, and capacity is fixed after creation.
+- Calendar entries use a two-hour duration because the event form has no end time.
 
-## Key decisions and trade-offs
+## Decisions and trade-offs
 
-- **Next.js (App Router) + server actions.** One codebase and one process. Forms work without client-side state, and there's no separate API to keep in sync. The trade-off: there's no public REST API, so another client couldn't use the same backend without adding one.
-- **SQLite via `better-sqlite3`, raw SQL, no ORM.** There are two tables, and running the app needs nothing installed. The important part is that `better-sqlite3` is synchronous and every sign-up/cancel runs in a `BEGIN IMMEDIATE` transaction. Two requests can't both read "1 seat left" and both take it: within one process the transaction can't interleave, and across processes `IMMEDIATE` takes the write lock before the seat count is read. A Postgres version would use `SELECT … FOR UPDATE` on the event row.
-- **The database enforces the rules as well as the code.** A partial unique index on `(event_id, email) WHERE status != 'cancelled'` blocks duplicate sign-ups even if application code has a bug. `CHECK` constraints cover capacity and status.
-- **Cancelled rows are kept (soft status), not deleted**, so there's an audit trail and re-joining works.
-- **One validator per form, used twice.** `src/lib/validate.ts` runs in the browser for instant feedback: a field is checked on blur, re-checked while you fix it, and an invalid submit is blocked. The same code runs again in the server action, which is the real trust boundary, so the client and server can't disagree.
-- **Domain logic lives in `src/lib/seats.ts`** and takes the DB handle as an argument. The tests run against an in-memory SQLite database with the real schema, with no mocks.
+- **Next.js App Router and server actions** keep the UI and mutations in one application. There is no separate public API for other clients.
+- **SQLite through libSQL** keeps local setup to a file, and the same code talks to Turso when deployed, so every serverless instance shares one database. Seat allocation and cancellation run in write (`BEGIN IMMEDIATE`) transactions so the count and update happen together. Each transaction takes several round trips to Turso, which adds tens of milliseconds to a sign-up.
+- **Insertion order** gives the waitlist a stable order even when registrations arrive in the same millisecond. Cancelled registrations remain in the database, so a later registration gets a new place in line.
+- **Shared form validation** gives immediate feedback in the browser and checks submitted values again on the server.
+- **QR sharing and calendar export** help small events circulate in person. Event and ticket links can be shown as QR codes, and calendar entries are available through Google Calendar or an `.ics` download.
 
-## Tests and why these
+## Tests
 
-`src/lib/seats.test.ts` targets the seat-allocation rules because a bug there is invisible in the UI but costly in real life: overbooking a room, or someone losing a seat they were promised.
+```bash
+npm test
+npm run typecheck
+```
 
-- Confirm until full, then waitlist with the correct position.
-- Cancel a confirmed seat → the **first** waitlisted person is promoted, and the rest move up.
-- Leaving the waitlist promotes nobody and keeps the order.
-- A double-submitted cancel, or an unknown token, changes nothing. This guards against a double click promoting two people.
-- Duplicate email (case-insensitive) is rejected, and re-joining after cancel is allowed.
-- No sign-ups on past or unknown events.
-- **Invariant test:** 300 random sign-ups and cancels. After every step, confirmed ≤ capacity, and nobody is waiting while a seat is free.
+The Vitest suite uses an in-memory libSQL database for seat allocation. It checks confirmation, waitlisting, duplicate emails, cancellation, promotion and repeated cancellation. A 300-step sequence checks that capacity is never exceeded and that a seat is never left free while people wait. These rules were prioritized because mistakes can give two people the same seat or leave a waiting attendee stranded.
 
-`src/lib/validate.test.ts` covers every field rule: phone formats accepted and rejected, trimming and normalisation, past and far-future dates, and non-integer, zero and oversized capacity. It runs in both the browser and the server, so one bug there shows up in two places.
+Other tests cover form validation and calendar output. The UI does not have automated browser tests.
 
-Not tested automatically: UI components. I checked them by hand in the browser.
+## Roadmap
 
-## Extra feature: share with QR code
+All items below are planned. The current app covers the core sign-up and waitlist flow.
 
-Every event card and event page has a **Share** button. It opens a dialog with the event link (one-click copy) and a QR code. I picked this because small events usually get promoted in person or on a printed poster, where scanning beats typing a URL. It's also cheap: one small dependency (`qrcode`) and no backend changes.
+### Next
 
-## Not done / next steps
+- [ ] Add email and phone sign-in, plus Google and Facebook OAuth for attendee and organizer accounts.
+- [ ] Send confirmation, cancellation and promotion emails. Add in-app and push notifications for relevant event updates.
+- [ ] Add event descriptions, organizer details, venue and schedule information. Show a **Coming soon** state before registration opens.
+- [ ] Add Google Maps venue previews and directions.
+- [ ] Let organizers edit or cancel events and manage attendees.
 
-- **Organizer accounts.** Today anyone can create events. Next would be magic-link auth, and an organizer view to edit, cancel or remove attendees.
-- **Email:** confirmation with the ticket link, and a "you've been promoted" notice. Right now a lost ticket link can't be recovered: the duplicate-email check tells the user to use their link, but there's no way to resend it.
-- **Rate limiting / bot protection** on sign-up, since it's an open form.
-- **Editing capacity.** Raising it should promote from the waitlist, and lowering it needs a policy decision.
-- **Timezones per event**, instead of the server timezone.
-- **Promotion should probably be time-boxed** for real events ("confirm within 24h or it passes on"). The brief asks for automatic promotion, so I kept it instant.
-- **Deployment:** SQLite on a single node is fine for this scale. For multiple instances, move to Postgres.
+### Later
 
-## Time spent
+- [ ] Add an AI assistant for event discovery, introductions, support and ticket booking. Let attendees review booking details before confirming.
+- [ ] Add AI-assisted event creation that produces an editable draft for the organizer to review before publishing.
+- [ ] Explore recurring events, custom registration questions and RSVP opening and closing times.
+- [ ] Explore ticket types, approval workflows and paid tickets.
+- [ ] Add organizer QR check-in, attendance reports and attendee exports.
+- [ ] Add browser tests for registration and cancellation. Use a shared database if deploying multiple application instances.
 
-TODO: fill in actual time.
+### Product references
+
+The following public product documentation informed the roadmap.
+
+- [Meetup event creation](https://help.meetup.com/hc/en-us/articles/39790436736525-Creating-an-event) describes recurring events, questions and RSVP settings.
+- [Luma ticket types](https://help.luma.com/p/setting-up-ticket-types) describe ticket types, sales periods and approval.
+- [Eventbrite features](https://www.eventbrite.com/organizer/features/all-features/) describe check-in, registration customization and reporting.
+
+## Delivery workflow
+
+1. **Brief analysis** — Identify the required event, sign-up, waitlist and cancellation flows. Record assumptions about open questions.
+2. **Research** — Compare relevant event platforms and note ideas for the roadmap.
+3. **Plan** — Prioritize the core flow, data rules and tests within the assessment time box.
+4. **Mockup** — Sketch the event, registration and ticket states before refining the interface.
+5. **Implementation and testing** — Build the flow and run the seat-allocation, validation and calendar tests.
+6. **UI refinement** — Review narrow and wide layouts, dialog states and the Discover page.
+7. **Review** — Check the implementation against the brief, run tests and type checks, and update the documentation.
+8. **Publish** — Prepare the source and deployment instructions, then publish when a deployment target is available.
+
+The Git history records implementation, tests and UI changes. Separate mockup files and a public deployment are not recorded in this repository.
+
+## Git time log
+
+These are Git author timestamps on December 20, 2026, in UTC+7. The interval between the first and last commits is **52 minutes 24 seconds**. Commit intervals do not measure active work or prove when each workflow step began.
+
+| Author time (UTC+7) | Elapsed from first commit | Commit | Recorded change |
+| --- | --- | --- | --- |
+| 19:32:05 | 00:00 | `81a81c5` | Set up Next.js + SQLite and seat allocation logic with tests |
+| 19:35:36 | 03:31 | `e3bfb03` | Add event, sign-up and ticket pages with Luma-style layout |
+| 19:36:13 | 04:08 | `155c90e` | Add README with assumptions, trade-offs and test rationale |
+| 19:57:19 | 25:14 | `a102641` | Redesign home as a dated timeline, add share dialog with QR code |
+| 19:57:19 | 25:14 | `1da881d` | Require phone at sign-up and validate every field on client and server |
+| 19:59:42 | 27:37 | `d937657` | Add landing page with poster wall; move event list to /events |
+| 20:03:28 | 31:23 | `871a29f` | Turn /events into a Discover page and follow the system dark theme |
+| 20:08:21 | 36:16 | `dd0faf3` | Rebuild event page: themed background, status rows and sign-up dialog |
+| 20:24:29 | 52:24 | `5fad198` | Show tickets in a popup, add to calendar, remember yours by cookie |
 
 ## AI usage notes
 
-TODO: rewrite in your own words. Moments from this build:
+The earlier build notes record two changes to the initial approaches.
 
-1. **Dependency versions.** The first install pulled Next.js 15, and `npm audit` flagged a high-severity advisory for that range. It also picked TypeScript 7 by default, which Next's tooling doesn't target yet. I upgraded to Next 16 and pinned TypeScript 5 instead of accepting the defaults.
-2. **Concurrency approach.** The obvious path was an ORM with an async "read count, then insert" transaction. On SQLite that can still interleave between connections unless the lock is taken up front. I switched to synchronous `better-sqlite3` with `BEGIN IMMEDIATE`, and backed it with a partial unique index so the database rejects duplicates on its own.
-3. **Mobile layout.** The first event page used a square cover on all screen sizes. In the browser at 375px it pushed the registration form below the fold, so the cover is now 2:1 on mobile.
+1. **Seat allocation.** The initial AI-assisted design considered an asynchronous ORM flow that read the seat count before inserting. Separate connections could both see the last available seat. The implementation uses an immediate SQLite transaction to keep the count and insertion together.
+2. **Mobile layout.** The first AI-assisted layout used a square event cover that pushed registration down the page on a 375-pixel screen. The cover now uses a 2:1 ratio on small screens and remains square on larger screens.
 
-Checked by hand rather than trusted: the full sign-up → waitlist → cancel → promotion flow in a real browser, the case-insensitive duplicate check, and that the ticket page sends `noindex` and `no-referrer` so the token URL doesn't leak.
+The seat rules were checked with the automated tests above, including the repeated cancellation and capacity cases. The earlier notes also report a manual pass through sign-up, waitlisting, cancellation and promotion.
 
-## Part 1 answers
+## Part 1
 
-See [ANSWERS.md](ANSWERS.md).
+See [ANSWERS.md](./ANSWERS.md) for the written answers and source repository link.

@@ -1,8 +1,8 @@
-// Next.js config: better-sqlite3 is a native module and must stay external to the bundle.
+// Next.js config: the libSQL client ships native bindings and must stay external to the bundle.
 import type { NextConfig } from "next";
 
 const config: NextConfig = {
-  serverExternalPackages: ["better-sqlite3"],
+  serverExternalPackages: ["@libsql/client"],
 };
 
 export default config;

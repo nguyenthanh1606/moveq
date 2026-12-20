@@ -1,6 +1,6 @@
 // Domain logic: events, signups, waitlist and automatic promotion on cancel.
 import crypto from "node:crypto";
-import type { DB } from "./db";
+import { all, one, type DB, type Exec } from "./db";
 
 export type RegStatus = "confirmed" | "waitlisted" | "cancelled";
 
@@ -39,145 +39,176 @@ function newEventId(title: string) {
   return slug ? `${slug}-${suffix}` : suffix;
 }
 
-export function createEvent(db: DB, input: { title: string; startsAt: Date; capacity: number }): string {
+export async function createEvent(db: DB, input: { title: string; startsAt: Date; capacity: number }): Promise<string> {
   const id = newEventId(input.title);
-  db.prepare("INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)").run(
-    id,
-    input.title,
-    input.startsAt.toISOString(),
-    input.capacity,
-    new Date().toISOString(),
-  );
+  await db.execute({
+    sql: "INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
+    args: [id, input.title, input.startsAt.toISOString(), input.capacity, new Date().toISOString()],
+  });
   return id;
 }
 
 export type EventSummary = EventRow & { taken: number; waiting: number; firstNames: string[] };
 
-export function listEvents(db: DB): EventSummary[] {
-  const rows = db
-    .prepare(
-      `SELECT e.id, e.title, e.starts_at, e.capacity,
-              COUNT(CASE WHEN r.status = 'confirmed' THEN 1 END)  AS taken,
-              COUNT(CASE WHEN r.status = 'waitlisted' THEN 1 END) AS waiting,
-              (SELECT group_concat(name, char(31)) FROM (
-                 SELECT name FROM registrations
-                 WHERE event_id = e.id AND status = 'confirmed' ORDER BY id LIMIT 3)) AS names
-       FROM events e LEFT JOIN registrations r ON r.event_id = e.id
-       GROUP BY e.id ORDER BY e.starts_at`,
-    )
-    .all() as (EventRow & { taken: number; waiting: number; names: string | null })[];
-  return rows.map(({ names, ...e }) => ({ ...e, firstNames: names ? names.split("\u001f") : [] }));
+export async function listEvents(db: DB): Promise<EventSummary[]> {
+  const rows = await all<EventRow & { taken: number; waiting: number; names: string | null }>(
+    db,
+    `SELECT e.id, e.title, e.starts_at, e.capacity,
+            COUNT(CASE WHEN r.status = 'confirmed' THEN 1 END)  AS taken,
+            COUNT(CASE WHEN r.status = 'waitlisted' THEN 1 END) AS waiting,
+            (SELECT group_concat(name, char(31)) FROM (
+               SELECT name FROM registrations
+               WHERE event_id = e.id AND status = 'confirmed' ORDER BY id LIMIT 3)) AS names
+     FROM events e LEFT JOIN registrations r ON r.event_id = e.id
+     GROUP BY e.id ORDER BY e.starts_at`,
+  );
+  return rows.map(({ names, ...e }) => ({
+    id: e.id,
+    title: e.title,
+    starts_at: e.starts_at,
+    capacity: e.capacity,
+    taken: e.taken,
+    waiting: e.waiting,
+    firstNames: names ? names.split("\u001f") : [],
+  }));
 }
 
-function findEvent(db: DB, id: string) {
-  return db.prepare("SELECT id, title, starts_at, capacity FROM events WHERE id = ?").get(id) as
-    | EventRow
-    | undefined;
+const findEvent = (db: Exec, id: string) =>
+  one<EventRow>(db, "SELECT id, title, starts_at, capacity FROM events WHERE id = ?", [id]);
+
+const attendees = (db: Exec, eventId: string, status: RegStatus) =>
+  all<Attendee>(db, "SELECT id, name FROM registrations WHERE event_id = ? AND status = ? ORDER BY id", [
+    eventId,
+    status,
+  ]);
+
+async function waitlistPosition(db: Exec, eventId: string, regId: number) {
+  const row = await one<{ n: number }>(
+    db,
+    "SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'waitlisted' AND id <= ?",
+    [eventId, regId],
+  );
+  return row?.n ?? 0;
 }
 
-function attendees(db: DB, eventId: string, status: RegStatus) {
-  return db
-    .prepare("SELECT id, name FROM registrations WHERE event_id = ? AND status = ? ORDER BY id")
-    .all(eventId, status) as Attendee[];
-}
-
-function waitlistPosition(db: DB, eventId: string, regId: number) {
-  const { n } = db
-    .prepare("SELECT COUNT(*) AS n FROM registrations WHERE event_id = ? AND status = 'waitlisted' AND id <= ?")
-    .get(eventId, regId) as { n: number };
-  return n;
-}
-
-export function getEventView(db: DB, id: string, now = new Date()): EventView | null {
-  const event = findEvent(db, id);
+export async function getEventView(db: DB, id: string, now = new Date()): Promise<EventView | null> {
+  const event = await findEvent(db, id);
   if (!event) return null;
-  const confirmed = attendees(db, id, "confirmed");
+  const [confirmed, waitlist] = await Promise.all([
+    attendees(db, id, "confirmed"),
+    attendees(db, id, "waitlisted"),
+  ]);
   return {
-    event,
-    confirmed,
-    waitlist: attendees(db, id, "waitlisted"),
+    event: plainEvent(event),
+    confirmed: confirmed.map(plainAttendee),
+    waitlist: waitlist.map(plainAttendee),
     seatsLeft: Math.max(0, event.capacity - confirmed.length),
     isPast: new Date(event.starts_at) <= now,
   };
 }
 
+// libSQL rows are array-like objects; copy to plain objects so they can cross into Client Components.
+const plainEvent = (e: EventRow): EventRow => ({ id: e.id, title: e.title, starts_at: e.starts_at, capacity: e.capacity });
+const plainAttendee = (a: Attendee): Attendee => ({ id: a.id, name: a.name });
+
+/** Runs `fn` in a write transaction (BEGIN IMMEDIATE), committing on success and rolling back on throw. */
+async function inWriteTx<T>(db: DB, fn: (tx: Exec) => Promise<T>): Promise<T> {
+  const tx = await db.transaction("write");
+  try {
+    const result = await fn(tx);
+    await tx.commit();
+    return result;
+  } finally {
+    tx.close(); // rolls back if not committed
+  }
+}
+
 /**
  * Confirms the attendee if a seat is free, otherwise appends them to the waitlist.
- * Runs as an IMMEDIATE transaction so the seat count can't change between read and write,
- * even with several processes writing to the same database file.
+ * Runs as a write (IMMEDIATE) transaction so the seat count can't change between read and write,
+ * even with several server instances writing to the same database.
  */
-export function signUp(
+export async function signUp(
   db: DB,
   eventId: string,
   input: { name: string; email: string; phone: string },
   now = new Date(),
-): SignupResult {
+): Promise<SignupResult> {
   const email = input.email.trim().toLowerCase();
   const token = crypto.randomBytes(24).toString("base64url");
 
-  return db.transaction((): SignupResult => {
-    const event = findEvent(db, eventId);
+  return inWriteTx(db, async (tx): Promise<SignupResult> => {
+    const event = await findEvent(tx, eventId);
     if (!event) return { ok: false, error: "not_found" };
     if (new Date(event.starts_at) <= now) return { ok: false, error: "closed" };
 
-    const existing = db
-      .prepare("SELECT 1 FROM registrations WHERE event_id = ? AND email = ? AND status != 'cancelled'")
-      .get(eventId, email);
+    const existing = await one(
+      tx,
+      "SELECT 1 FROM registrations WHERE event_id = ? AND email = ? AND status != 'cancelled'",
+      [eventId, email],
+    );
     if (existing) return { ok: false, error: "duplicate" };
 
-    const { taken } = db
-      .prepare("SELECT COUNT(*) AS taken FROM registrations WHERE event_id = ? AND status = 'confirmed'")
-      .get(eventId) as { taken: number };
-    const status = taken < event.capacity ? "confirmed" : "waitlisted";
+    const taken = await one<{ taken: number }>(
+      tx,
+      "SELECT COUNT(*) AS taken FROM registrations WHERE event_id = ? AND status = 'confirmed'",
+      [eventId],
+    );
+    const status = (taken?.taken ?? 0) < event.capacity ? "confirmed" : "waitlisted";
     const ts = now.toISOString();
-    const { lastInsertRowid } = db
-      .prepare(
-        `INSERT INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(eventId, input.name.trim(), email, input.phone, status, hashToken(token), ts, ts);
+    const { lastInsertRowid } = await tx.execute({
+      sql: `INSERT INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [eventId, input.name.trim(), email, input.phone, status, hashToken(token), ts, ts],
+    });
 
-    const position = status === "waitlisted" ? waitlistPosition(db, eventId, Number(lastInsertRowid)) : null;
+    const position = status === "waitlisted" ? await waitlistPosition(tx, eventId, Number(lastInsertRowid)) : null;
     return { ok: true, token, status, position };
-  }).immediate();
+  });
 }
 
 /**
  * Cancels the spot behind a ticket token. If a confirmed seat is freed, the earliest
  * waitlisted attendee is promoted in the same transaction. Cancelling twice is a no-op.
  */
-export function cancel(db: DB, token: string, now = new Date()): { ok: boolean; promotedId: number | null } {
-  return db.transaction(() => {
-    const reg = db
-      .prepare("SELECT id, event_id, status FROM registrations WHERE token_hash = ?")
-      .get(hashToken(token)) as { id: number; event_id: string; status: RegStatus } | undefined;
+export async function cancel(db: DB, token: string, now = new Date()): Promise<{ ok: boolean; promotedId: number | null }> {
+  return inWriteTx(db, async (tx) => {
+    const reg = await one<{ id: number; event_id: string; status: RegStatus }>(
+      tx,
+      "SELECT id, event_id, status FROM registrations WHERE token_hash = ?",
+      [hashToken(token)],
+    );
     if (!reg || reg.status === "cancelled") return { ok: false, promotedId: null };
 
     const ts = now.toISOString();
-    db.prepare("UPDATE registrations SET status = 'cancelled', updated_at = ? WHERE id = ?").run(ts, reg.id);
+    await tx.execute({ sql: "UPDATE registrations SET status = 'cancelled', updated_at = ? WHERE id = ?", args: [ts, reg.id] });
     if (reg.status !== "confirmed") return { ok: true, promotedId: null };
 
-    const next = db
-      .prepare("SELECT id FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT 1")
-      .get(reg.event_id) as { id: number } | undefined;
+    const next = await one<{ id: number }>(
+      tx,
+      "SELECT id FROM registrations WHERE event_id = ? AND status = 'waitlisted' ORDER BY id LIMIT 1",
+      [reg.event_id],
+    );
     if (next) {
-      db.prepare("UPDATE registrations SET status = 'confirmed', updated_at = ? WHERE id = ?").run(ts, next.id);
+      await tx.execute({ sql: "UPDATE registrations SET status = 'confirmed', updated_at = ? WHERE id = ?", args: [ts, next.id] });
     }
     return { ok: true, promotedId: next?.id ?? null };
-  }).immediate();
+  });
 }
 
-export function getTicket(db: DB, token: string): Ticket | null {
-  const reg = db
-    .prepare("SELECT id, event_id, name, status FROM registrations WHERE token_hash = ?")
-    .get(hashToken(token)) as { id: number; event_id: string; name: string; status: RegStatus } | undefined;
+export async function getTicket(db: DB, token: string): Promise<Ticket | null> {
+  const reg = await one<{ id: number; event_id: string; name: string; status: RegStatus }>(
+    db,
+    "SELECT id, event_id, name, status FROM registrations WHERE token_hash = ?",
+    [hashToken(token)],
+  );
   if (!reg) return null;
-  const event = findEvent(db, reg.event_id);
+  const event = await findEvent(db, reg.event_id);
   if (!event) return null;
   return {
-    event,
+    event: plainEvent(event),
     name: reg.name,
     status: reg.status,
-    position: reg.status === "waitlisted" ? waitlistPosition(db, reg.event_id, reg.id) : null,
+    position: reg.status === "waitlisted" ? await waitlistPosition(db, reg.event_id, reg.id) : null,
   };
 }

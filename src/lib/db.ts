@@ -1,9 +1,11 @@
-// SQLite connection, schema and seed data for the Seats app.
-import Database from "better-sqlite3";
+// libSQL connection (local SQLite file in dev, Turso when deployed), schema and seed data for the Seats app.
+import { createClient, type Client, type InArgs, type Transaction } from "@libsql/client";
 import fs from "node:fs";
 import path from "node:path";
 
-export type DB = Database.Database;
+export type DB = Client;
+/** Anything that runs statements: the client itself or an open transaction. */
+export type Exec = Client | Transaction;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS events (
@@ -33,31 +35,44 @@ CREATE INDEX IF NOT EXISTS registrations_by_event
   ON registrations (event_id, status, id);
 `;
 
-export function openDb(file: string): DB {
-  if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
-  const db = new Database(file);
-  db.pragma("journal_mode = WAL");
-  db.pragma("foreign_keys = ON");
-  db.pragma("busy_timeout = 5000");
-  db.exec(SCHEMA);
+/** Rows typed by the caller; every query here reads columns from the schema above. */
+export async function all<T>(db: Exec, sql: string, args: InArgs = []): Promise<T[]> {
+  return (await db.execute({ sql, args })).rows as unknown as T[];
+}
+
+export async function one<T>(db: Exec, sql: string, args: InArgs = []): Promise<T | undefined> {
+  return (await all<T>(db, sql, args))[0];
+}
+
+/** `url`: ":memory:", "file:path.db" or a Turso "libsql://…" URL. */
+export async function openDb(url: string, authToken?: string): Promise<DB> {
+  if (url.startsWith("file:")) fs.mkdirSync(path.dirname(url.slice("file:".length)), { recursive: true });
+  const db = createClient({ url, authToken });
+  await db.executeMultiple(SCHEMA);
   return db;
 }
 
-const globalForDb = globalThis as unknown as { seatsDb?: DB };
+const globalForDb = globalThis as unknown as { seatsDb?: Promise<DB> };
 
-/** App-wide connection, reused across dev hot reloads. Seeds an empty database. */
-export function getDb(): DB {
-  if (!globalForDb.seatsDb) {
-    const db = openDb(process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "seats.db"));
-    seedIfEmpty(db);
-    globalForDb.seatsDb = db;
-  }
+/** App-wide client, reused across dev hot reloads. Seeds an empty database. */
+export function getDb(): Promise<DB> {
+  globalForDb.seatsDb ??= (async () => {
+    const db = await openDb(
+      process.env.TURSO_DATABASE_URL ?? `file:${path.join(process.cwd(), "data", "seats.db")}`,
+      process.env.TURSO_AUTH_TOKEN,
+    );
+    await seedIfEmpty(db);
+    return db;
+  })().catch((e: unknown) => {
+    globalForDb.seatsDb = undefined; // retry on the next request instead of caching the failure
+    throw e;
+  });
   return globalForDb.seatsDb;
 }
 
-function seedIfEmpty(db: DB) {
-  const { n } = db.prepare("SELECT COUNT(*) AS n FROM events").get() as { n: number };
-  if (n > 0) return;
+async function seedIfEmpty(db: DB) {
+  const row = await one<{ n: number }>(db, "SELECT COUNT(*) AS n FROM events");
+  if (row && row.n > 0) return;
 
   const day = 24 * 60 * 60 * 1000;
   const at = (days: number, hour: number) => {
@@ -74,23 +89,25 @@ function seedIfEmpty(db: DB) {
   ];
   const names = ["Linh Tran", "Minh Pham", "An Nguyen", "Bao Le", "Chi Vo", "Duc Hoang", "Ha Do", "Khoa Bui"];
 
-  const insertEvent = db.prepare(
-    "INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
-  );
-  const insertReg = db.prepare(
-    `INSERT INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  );
-  db.transaction(() => {
-    for (const e of events) {
-      insertEvent.run(e.id, e.title, e.starts_at, e.capacity, now);
-      for (let i = 0; i < e.people; i++) {
+  // One batch = one transaction and one round trip to Turso. OR IGNORE: two cold starts may seed at once.
+  await db.batch(
+    events.flatMap((e) => [
+      {
+        sql: "INSERT OR IGNORE INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
+        args: [e.id, e.title, e.starts_at, e.capacity, now],
+      },
+      ...Array.from({ length: e.people }, (_, i) => {
         const name = names[i % names.length];
         const email = `${name.split(" ")[0].toLowerCase()}.${e.id}@example.com`;
         const status = i < e.capacity ? "confirmed" : "waitlisted";
         // Seed tokens are never handed out, so these rows can't be cancelled from the UI.
-        insertReg.run(e.id, name, email, `0900${100000 + i}`, status, `seed:${e.id}:${i}`, now, now);
-      }
-    }
-  })();
+        return {
+          sql: `INSERT OR IGNORE INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          args: [e.id, name, email, `0900${100000 + i}`, status, `seed:${e.id}:${i}`, now, now],
+        };
+      }),
+    ]),
+    "write",
+  );
 }

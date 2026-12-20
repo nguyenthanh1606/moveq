@@ -34,9 +34,9 @@ const DECOR = [
   { title: "Karaoke", kicker: "No talent needed" },
 ];
 
-export default function Landing() {
+export default async function Landing() {
   const now = new Date();
-  const events = listEvents(getDb()).sort(
+  const events = (await listEvents(await getDb())).sort(
     (a, b) => Number(new Date(b.starts_at) > now) - Number(new Date(a.starts_at) > now),
   );
   const posters = SLOTS.map((_, i) => {

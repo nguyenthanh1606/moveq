@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Your spot · Seats", robots: { index
 
 export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const ticket = getTicket(getDb(), token);
+  const ticket = await getTicket(await getDb(), token);
   if (!ticket) notFound();
   const { event } = ticket;
   const w = when(event.starts_at);

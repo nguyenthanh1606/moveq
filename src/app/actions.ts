@@ -22,7 +22,7 @@ export async function createEventAction(
 ): Promise<FormState<EventKeys>> {
   const parsed = parseEventForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values: echo(form, ["title", "startsAt", "capacity"]) };
-  const id = createEvent(getDb(), parsed.value);
+  const id = await createEvent(await getDb(), parsed.value);
   await remember("hosted", id);
   redirect(`/events/${id}`);
 }
@@ -41,7 +41,7 @@ export async function signUpAction(eventId: string, _prev: SignupState, form: Fo
   const values = echo(form, ["name", "email", "phone"]);
   const parsed = parseSignupForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values };
-  const res = signUp(getDb(), eventId, parsed.value);
+  const res = await signUp(await getDb(), eventId, parsed.value);
   if (!res.ok) return { message: SIGNUP_ERRORS[res.error], values };
   await remember("tickets", res.token);
   // Setting the cookie also re-renders the event page, so seat counts update behind the success dialog.
@@ -49,5 +49,5 @@ export async function signUpAction(eventId: string, _prev: SignupState, form: Fo
 }
 
 export async function cancelAction(token: string): Promise<void> {
-  cancel(getDb(), token);
+  await cancel(await getDb(), token);
 }

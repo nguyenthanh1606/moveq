@@ -13,13 +13,13 @@ export const dynamic = "force-dynamic";
 
 export default async function EventPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const view = getEventView(getDb(), id);
+  const db = await getDb();
+  const view = await getEventView(db, id);
   if (!view) notFound();
   const { event, confirmed, waitlist, isPast } = view;
-  const db = getDb();
-  const myTicket = (await readMine("tickets"))
-    .map((token) => ({ token, ticket: getTicket(db, token) }))
-    .find(({ ticket }) => ticket?.event.id === id && ticket.status !== "cancelled");
+  const myTicket = (
+    await Promise.all((await readMine("tickets")).map(async (token) => ({ token, ticket: await getTicket(db, token) })))
+  ).find(({ ticket }) => ticket?.event.id === id && ticket.status !== "cancelled");
   const hosting = (await readMine("hosted")).includes(id);
   const w = when(event.starts_at);
 
