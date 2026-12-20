@@ -4,14 +4,23 @@ import { ShareButton } from "@/components/share-dialog";
 import { Avatar, Cover } from "@/components/ui";
 import { getDb } from "@/lib/db";
 import { relativeWhen, when } from "@/lib/format";
-import { listEvents, type EventSummary } from "@/lib/seats";
+import { readMine } from "@/lib/mine";
+import { getTicket, listEvents, type EventSummary, type Ticket } from "@/lib/seats";
 
 export const dynamic = "force-dynamic";
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ period?: string }> }) {
   const past = (await searchParams).period === "past";
   const now = new Date();
-  const all = listEvents(getDb());
+  const db = getDb();
+  const all = listEvents(db);
+  const byStart = (a: { starts_at: string }, b: { starts_at: string }) => a.starts_at.localeCompare(b.starts_at);
+  const myTickets = (await readMine("tickets"))
+    .map((token) => ({ token, ticket: getTicket(db, token) }))
+    .filter((t): t is { token: string; ticket: Ticket } => !!t.ticket && t.ticket.status !== "cancelled")
+    .sort((a, b) => byStart(a.ticket.event, b.ticket.event));
+  const hostedIds = await readMine("hosted");
+  const hosted = all.filter((e) => hostedIds.includes(e.id));
   const events = past
     ? all.filter((e) => new Date(e.starts_at) <= now).reverse()
     : all.filter((e) => new Date(e.starts_at) > now);
@@ -32,6 +41,46 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       <p className="mt-2 max-w-xl text-lg text-muted">
         Small meetups with real seats. Grab one while it&rsquo;s open, or join the line — it moves on its own.
       </p>
+
+      {(myTickets.length > 0 || hosted.length > 0) && (
+        <section className="mt-12 grid gap-8 border-b border-line pb-10 sm:grid-cols-2" aria-label="Yours">
+          {myTickets.length > 0 && (
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">Your tickets</h2>
+              <ul className="mt-4 space-y-4">
+                {myTickets.map(({ token, ticket }) => (
+                  <li key={token}>
+                    <MineRow
+                      href={`/t/${token}`}
+                      event={ticket.event}
+                      now={now}
+                      note={ticket.status === "confirmed" ? "Confirmed" : `Waitlist #${ticket.position}`}
+                      warn={ticket.status !== "confirmed"}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {hosted.length > 0 && (
+            <div>
+              <h2 className="text-xl font-semibold tracking-tight">Your events</h2>
+              <ul className="mt-4 space-y-4">
+                {hosted.map((e) => (
+                  <li key={e.id}>
+                    <MineRow
+                      href={`/events/${e.id}`}
+                      event={e}
+                      now={now}
+                      note={`${e.taken} / ${e.capacity} going${e.waiting ? ` · ${e.waiting} waiting` : ""}`}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
 
       {featured.length > 0 && (
         <section className="mt-12 border-b border-line pb-10" aria-labelledby="featured">
@@ -88,6 +137,36 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </ol>
       )}
     </main>
+  );
+}
+
+function MineRow({
+  href,
+  event: e,
+  now,
+  note,
+  warn,
+}: {
+  href: string;
+  event: { id: string; title: string; starts_at: string };
+  now: Date;
+  note: string;
+  warn?: boolean;
+}) {
+  const past = new Date(e.starts_at) <= now;
+  return (
+    <Link href={href} className={`group flex items-center gap-3 ${past ? "opacity-60" : ""}`}>
+      <div className="w-14 shrink-0">
+        <Cover id={e.id} title="" size="thumb" />
+      </div>
+      <div className="min-w-0">
+        <p className="truncate font-semibold group-hover:underline group-hover:underline-offset-4">{e.title}</p>
+        <p className="truncate text-sm text-muted">
+          {past ? `Ended · ${when(e.starts_at).monthDay}` : relativeWhen(e.starts_at, now)} ·{" "}
+          <span className={warn ? "text-warn" : ""}>{note}</span>
+        </p>
+      </div>
+    </Link>
   );
 }
 

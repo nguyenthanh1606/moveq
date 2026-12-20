@@ -1,14 +1,22 @@
 // Client sign-up form inside the registration card, validated as you type and again on the server.
 "use client";
 
-import { useActionState } from "react";
-import { signUpAction, type FormState } from "@/app/actions";
+import type { SignupState } from "@/app/actions";
 import { Field } from "@/components/ui";
 import { useValidation } from "@/components/use-validation";
-import { parseSignupForm, type SignupKeys } from "@/lib/validate";
+import { parseSignupForm } from "@/lib/validate";
 
-export function SignUpForm({ eventId, cta }: { eventId: string; cta: string }) {
-  const [state, action, pending] = useActionState(signUpAction.bind(null, eventId), {} as FormState<SignupKeys>);
+export function SignUpForm({
+  state,
+  action,
+  pending,
+  cta,
+}: {
+  state: SignupState;
+  action: (form: FormData) => void;
+  pending: boolean;
+  cta: string;
+}) {
   const { error, formProps } = useValidation(parseSignupForm, state.errors);
   return (
     <form action={action} {...formProps} className="mt-5 space-y-3.5">

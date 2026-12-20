@@ -3,6 +3,7 @@
 
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
+import { remember } from "@/lib/mine";
 import { cancel, createEvent, signUp } from "@/lib/seats";
 import { parseEventForm, parseSignupForm, type EventKeys, type FieldErrors, type SignupKeys } from "@/lib/validate";
 
@@ -22,6 +23,7 @@ export async function createEventAction(
   const parsed = parseEventForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values: echo(form, ["title", "startsAt", "capacity"]) };
   const id = createEvent(getDb(), parsed.value);
+  await remember("hosted", id);
   redirect(`/events/${id}`);
 }
 
@@ -31,20 +33,21 @@ const SIGNUP_ERRORS = {
   duplicate: "This email is already registered for this event. Use the link you got when you signed up to manage it.",
 } as const;
 
-export async function signUpAction(
-  eventId: string,
-  _prev: FormState<SignupKeys>,
-  form: FormData,
-): Promise<FormState<SignupKeys>> {
+export type SignupState = FormState<SignupKeys> & {
+  ticket?: { token: string; status: "confirmed" | "waitlisted"; position: number | null };
+};
+
+export async function signUpAction(eventId: string, _prev: SignupState, form: FormData): Promise<SignupState> {
   const values = echo(form, ["name", "email", "phone"]);
   const parsed = parseSignupForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values };
   const res = signUp(getDb(), eventId, parsed.value);
   if (!res.ok) return { message: SIGNUP_ERRORS[res.error], values };
-  redirect(`/t/${res.token}?new=1`);
+  await remember("tickets", res.token);
+  // Setting the cookie also re-renders the event page, so seat counts update behind the success dialog.
+  return { ticket: { token: res.token, status: res.status, position: res.position } };
 }
 
 export async function cancelAction(token: string): Promise<void> {
   cancel(getDb(), token);
-  redirect(`/t/${token}`);
 }

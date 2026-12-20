@@ -2,26 +2,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cancelAction } from "@/app/actions";
-import { Cover, DateChip } from "@/components/ui";
+import { AddToCalendar, Cover, DateChip } from "@/components/ui";
 import { getDb } from "@/lib/db";
 import { hueOf, when } from "@/lib/format";
 import { getTicket, type Ticket } from "@/lib/seats";
-import { CancelButton, CopyLink } from "./client";
+import { CancelTicket, TicketQr } from "./client";
 
 export const dynamic = "force-dynamic";
 // The URL is a bearer secret: keep it out of search engines and outgoing Referer headers.
 export const metadata: Metadata = { title: "Your spot · Seats", robots: { index: false }, referrer: "no-referrer" };
 
-export default async function TicketPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ token: string }>;
-  searchParams: Promise<{ new?: string }>;
-}) {
+export default async function TicketPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const isNew = (await searchParams).new === "1";
   const ticket = getTicket(getDb(), token);
   if (!ticket) notFound();
   const { event } = ticket;
@@ -31,7 +23,7 @@ export default async function TicketPage({
   return (
     <div className="event-glow -mt-14 min-h-dvh pt-14" style={{ "--hue": hueOf(event.id) } as React.CSSProperties}>
       <main className="mx-auto max-w-md px-5 pt-10 pb-24">
-        <Headline ticket={ticket} isNew={isNew} />
+        <Headline ticket={ticket} />
 
         <Link
           href={`/events/${event.id}`}
@@ -50,16 +42,23 @@ export default async function TicketPage({
         {ticket.status !== "cancelled" && (
           <>
             <div className="mt-6 rounded-xl bg-surface/80 p-4 ring-1 ring-line">
-              <p className="text-sm font-medium">Keep this link</p>
+              <p className="text-sm font-medium">Your ticket</p>
               <p className="mt-0.5 text-sm text-muted">
-                It&rsquo;s the only way to check your spot or cancel. Anyone with it can cancel for you.
+                Show this QR at the door. Keep the link — it&rsquo;s the only way to check your spot or cancel, and anyone with it can cancel for you.
               </p>
-              <CopyLink path={`/t/${token}`} />
+              <TicketQr path={`/t/${token}`} />
             </div>
 
             {!isPast && (
-              <form action={cancelAction.bind(null, token)} className="mt-8 text-center">
-                <CancelButton
+              <div className="mt-4 rounded-xl bg-surface/80 p-4 ring-1 ring-line">
+                <AddToCalendar event={event} />
+              </div>
+            )}
+
+            {!isPast && (
+              <div className="mt-8 text-center">
+                <CancelTicket
+                  token={token}
                   label={ticket.status === "confirmed" ? "Cancel my seat" : "Leave the waitlist"}
                   confirmText={
                     ticket.status === "confirmed"
@@ -67,7 +66,7 @@ export default async function TicketPage({
                       : "Leave the waitlist? You'll lose your place in line."
                   }
                 />
-              </form>
+              </div>
             )}
           </>
         )}
@@ -76,7 +75,7 @@ export default async function TicketPage({
   );
 }
 
-function Headline({ ticket, isNew }: { ticket: Ticket; isNew: boolean }) {
+function Headline({ ticket }: { ticket: Ticket }) {
   if (ticket.status === "cancelled") {
     return (
       <>
@@ -89,7 +88,7 @@ function Headline({ ticket, isNew }: { ticket: Ticket; isNew: boolean }) {
   if (ticket.status === "confirmed") {
     return (
       <>
-        <p className="text-sm font-medium text-ok">{isNew ? "Confirmed" : "Still confirmed"}</p>
+        <p className="text-sm font-medium text-ok">Confirmed</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">You&rsquo;re in, {ticket.name.split(" ")[0]}.</h1>
         <p className="mt-2 text-muted">Your seat is reserved. See you there.</p>
       </>

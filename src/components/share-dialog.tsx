@@ -2,7 +2,7 @@
 "use client";
 
 import QRCode from "qrcode";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Dialog } from "./dialog";
 
 export function ShareButton({
@@ -16,21 +16,10 @@ export function ShareButton({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [url, setUrl] = useState("");
-  const [qr, setQr] = useState("");
-  const [copied, setCopied] = useState(false);
 
-  async function open() {
-    const full = window.location.origin + path;
-    setUrl(full);
-    setCopied(false);
+  function open() {
+    setUrl(window.location.origin + path);
     dialog.current?.showModal();
-    setQr(await QRCode.toString(full, { type: "svg", margin: 0, errorCorrectionLevel: "M" }));
-  }
-
-  async function copy() {
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
   }
 
   return (
@@ -55,38 +44,64 @@ export function ShareButton({
       )}
 
       <Dialog ref={dialog} title="Share event" subtitle={title}>
-        <div className="mx-auto mt-5 grid aspect-square w-48 place-items-center rounded-xl bg-white p-3 ring-1 ring-line">
-          {qr ? (
-            <div
-              role="img"
-              aria-label="QR code for the event link"
-              className="size-full [&>svg]:size-full"
-              // SVG markup generated locally by the qrcode library from our own URL.
-              dangerouslySetInnerHTML={{ __html: qr }}
-            />
-          ) : (
-            <div className="size-full animate-pulse rounded-lg bg-ink/[0.04]" />
-          )}
-        </div>
-        <p className="mt-2 text-center text-xs text-muted">Scan to open on a phone</p>
-
-        <div className="mt-5 flex items-center gap-2 rounded-lg bg-ink/[0.04] p-1.5 pl-3">
-          <input
-            readOnly
-            value={url}
-            aria-label="Event link"
-            onFocus={(e) => e.currentTarget.select()}
-            className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-ink/80 outline-none"
-          />
-          <button
-            type="button"
-            onClick={copy}
-            className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink transition hover:bg-ink/85"
-          >
-            {copied ? "Copied ✓" : "Copy"}
-          </button>
-        </div>
+        {url && <QrLink url={url} label="Event link" />}
       </Dialog>
+    </>
+  );
+}
+
+/** QR code for a URL plus a copyable link row; also used by the sign-up success dialog. */
+export function QrLink({ url, label }: { url: string; label: string }) {
+  const [qr, setQr] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    QRCode.toString(url, { type: "svg", margin: 0, errorCorrectionLevel: "M" }).then((svg) => live && setQr(svg));
+    return () => {
+      live = false;
+    };
+  }, [url]);
+
+  async function copy() {
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  }
+
+  return (
+    <>
+      <div className="mx-auto mt-5 grid aspect-square w-48 place-items-center rounded-xl bg-white p-3 ring-1 ring-line">
+        {qr ? (
+          <div
+            role="img"
+            aria-label={`QR code for the ${label.toLowerCase()}`}
+            className="size-full [&>svg]:size-full"
+            // SVG markup generated locally by the qrcode library from our own URL.
+            dangerouslySetInnerHTML={{ __html: qr }}
+          />
+        ) : (
+          <div className="size-full animate-pulse rounded-lg bg-ink/[0.04]" />
+        )}
+      </div>
+      <p className="mt-2 text-center text-xs text-muted">Scan to open on a phone</p>
+
+      <div className="mt-5 flex items-center gap-2 rounded-lg bg-ink/[0.04] p-1.5 pl-3">
+        <input
+          readOnly
+          value={url}
+          aria-label={label}
+          onFocus={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 bg-transparent font-mono text-[13px] text-ink/80 outline-none"
+        />
+        <button
+          type="button"
+          onClick={copy}
+          className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink transition hover:bg-ink/85"
+        >
+          {copied ? "Copied ✓" : "Copy"}
+        </button>
+      </div>
     </>
   );
 }

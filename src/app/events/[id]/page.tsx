@@ -1,10 +1,12 @@
 // Event page: cover and guest list on the left; title, date, seats and the registration card on the right.
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ShareButton } from "@/components/share-dialog";
 import { Avatar, Cover, DateChip } from "@/components/ui";
 import { getDb } from "@/lib/db";
 import { hueOf, when } from "@/lib/format";
-import { getEventView, type Attendee, type EventView } from "@/lib/seats";
+import { readMine } from "@/lib/mine";
+import { getEventView, getTicket, type Attendee, type EventView } from "@/lib/seats";
 import { RegisterButton } from "./register";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +16,11 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   const view = getEventView(getDb(), id);
   if (!view) notFound();
   const { event, confirmed, waitlist, isPast } = view;
+  const db = getDb();
+  const myTicket = (await readMine("tickets"))
+    .map((token) => ({ token, ticket: getTicket(db, token) }))
+    .find(({ ticket }) => ticket?.event.id === id && ticket.status !== "cancelled");
+  const hosting = (await readMine("hosted")).includes(id);
   const w = when(event.starts_at);
 
   return (
@@ -57,7 +64,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             </div>
           </dl>
 
-          <Registration view={view} />
+          <Registration view={view} myTicket={myTicket?.token} hosting={hosting} />
 
           <section className="mt-10 md:hidden">
             <Guests confirmed={confirmed} waitlist={waitlist} capacity={event.capacity} isPast={isPast} />
@@ -86,7 +93,15 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
   );
 }
 
-function Registration({ view: { event, seatsLeft, waitlist, isPast } }: { view: EventView }) {
+function Registration({
+  view: { event, seatsLeft, waitlist, isPast },
+  myTicket,
+  hosting,
+}: {
+  view: EventView;
+  myTicket?: string;
+  hosting: boolean;
+}) {
   const full = seatsLeft === 0;
   return (
     <section
@@ -98,6 +113,15 @@ function Registration({ view: { event, seatsLeft, waitlist, isPast } }: { view: 
       </h2>
 
       <div className="space-y-3.5 px-4 pt-4">
+        {hosting && <StatusRow icon={<SeatIcon />} title="You're hosting" body="You created this event in this browser." />}
+        {myTicket && (
+          <StatusRow
+            icon={<TicketIcon />}
+            title="You have a ticket"
+            body={<Link href={`/t/${myTicket}`} className="font-medium text-ink underline underline-offset-4">View my ticket →</Link>}
+            tone="ok"
+          />
+        )}
         {isPast ? (
           <StatusRow icon={<LockIcon />} title="Registration Closed" body="This event has already started." />
         ) : full ? (
@@ -141,12 +165,14 @@ function Registration({ view: { event, seatsLeft, waitlist, isPast } }: { view: 
               ? "Welcome! This event is full, but you can join the waitlist."
               : "Welcome! To join the event, please register below."}
           </p>
-          <RegisterButton eventId={event.id} eventTitle={event.title} cta={full ? "Join Waitlist" : "Register"} />
+          <RegisterButton event={event} cta={full ? "Join Waitlist" : "Register"} />
         </div>
       )}
     </section>
   );
 }
+
+const TONES = { warn: "bg-warn-bg text-warn", ok: "bg-ok-bg text-ok" };
 
 function StatusRow({
   icon,
@@ -156,19 +182,19 @@ function StatusRow({
 }: {
   icon: React.ReactNode;
   title: string;
-  body: string;
-  tone?: "warn";
+  body: React.ReactNode;
+  tone?: "warn" | "ok";
 }) {
   return (
     <div className="flex gap-3">
       <span
-        className={`grid size-8 shrink-0 place-items-center rounded-full ${tone === "warn" ? "bg-warn-bg text-warn" : "bg-ink/[0.06] text-muted"}`}
+        className={`grid size-8 shrink-0 place-items-center rounded-full ${tone ? TONES[tone] : "bg-ink/[0.06] text-muted"}`}
       >
         {icon}
       </span>
       <div>
         <p className={`font-medium ${tone === "warn" ? "text-warn" : ""}`}>{title}</p>
-        <p className="text-sm text-muted">{body}</p>
+        <div className="text-sm text-muted">{body}</div>
       </div>
     </div>
   );
@@ -271,6 +297,14 @@ function QueueIcon() {
       <circle cx="12" cy="8" r="2.5" />
       <circle cx="18" cy="8" r="2.5" />
       <path d="M3 18c0-2 1.5-4 3-4s3 2 3 4m3 0c0-2 1.5-4 3-4s3 2 3 4" />
+    </svg>
+  );
+}
+function TicketIcon() {
+  return (
+    <svg {...iconProps}>
+      <path d="M3 8a2 2 0 0 0 2-2h14a2 2 0 0 0 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 0-2 2H5a2 2 0 0 0-2-2v-2a2 2 0 0 0 0-4z" />
+      <path d="M10 6v12" strokeDasharray="2 2" />
     </svg>
   );
 }

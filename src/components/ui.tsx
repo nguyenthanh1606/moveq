@@ -1,5 +1,7 @@
 // Small presentational pieces shared by the pages: event cover, date chip, avatars, fields.
+import { googleCalendarUrl } from "@/lib/calendar";
 import { hueOf, initials, when } from "@/lib/format";
+import type { EventRow } from "@/lib/seats";
 
 /** Generated cover art in the event's own color, standing in for an uploaded image. */
 export function Cover({ id, title, size = "lg" }: { id: string; title: string; size?: "lg" | "sm" | "thumb" }) {
@@ -124,5 +126,23 @@ export function Field({
       />
       {error && <span className="mt-1 block text-[13px] text-danger">{error}</span>}
     </label>
+  );
+}
+
+/** Google Calendar link plus an .ics download for Apple Calendar, Outlook and the rest. */
+export function AddToCalendar({ event, details }: { event: EventRow; details?: string }) {
+  const pill = "flex-1 rounded-lg bg-ink/[0.05] px-3 py-2 text-center text-sm font-medium transition hover:bg-ink/[0.09]";
+  return (
+    <div>
+      <p className="text-sm font-medium">Add to calendar</p>
+      <div className="mt-2 flex gap-2">
+        <a href={googleCalendarUrl(event, details)} target="_blank" rel="noopener noreferrer" className={pill}>
+          Google
+        </a>
+        <a href={`/events/${event.id}/calendar`} download className={pill}>
+          Apple / Outlook
+        </a>
+      </div>
+    </div>
   );
 }

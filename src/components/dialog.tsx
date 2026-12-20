@@ -7,11 +7,13 @@ export function Dialog({
   ref,
   title,
   subtitle,
+  onClose,
   children,
 }: {
   ref: React.RefObject<HTMLDialogElement | null>;
   title: string;
   subtitle?: string;
+  onClose?: () => void;
   children: React.ReactNode;
 }) {
   const id = useId();
@@ -19,6 +21,7 @@ export function Dialog({
     <dialog
       ref={ref}
       aria-labelledby={id}
+      onClose={onClose}
       onClick={(e) => e.target === ref.current && ref.current.close()}
       className="m-auto w-[min(92vw,400px)] rounded-2xl bg-surface p-0 text-ink shadow-2xl ring-1 ring-ink/10 backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
     >
