@@ -10,7 +10,7 @@ The AI-assisted draft proposed an asynchronous flow that counted seats and then 
 
 ## 3. What is the fastest you have shipped something real? What did you choose to skip or defer to get there?
 
-The quickest delivery I can document here is the working Seats take-home prototype. Its first and last commits are about 52 minutes apart, which measures the commit window rather than total hands-on time. I focused on event creation, sign-up, waitlisting and cancellation with automatic promotion. I deferred accounts, notifications and event editing, and kept the deliverable as a locally runnable app.
+The quickest delivery I can document here is the Seats take-home prototype. The initial implementation and UI commits span about 52 minutes, while later deployment-related commits extend the full Git window to about 1 hour 35 minutes. These intervals do not measure hands-on time. I focused on event creation, sign-up, waitlisting and automatic promotion, and deferred accounts, notifications and event editing.
 
 ## 4. How do you keep quality high when AI makes it easy to produce a lot of code quickly?
 
@@ -18,5 +18,6 @@ I keep changes small enough to review against the brief and define the behavior 
 
 ## Links
 
+- Demo: [Seats live demo](https://moveq-rho.vercel.app/)
 - GitHub: [Seats source repository](https://github.com/nguyenthanh1606/moveq)
 - Project role: Full-stack implementation of the event, registration, waitlist and ticket flows.

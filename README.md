@@ -1,5 +1,7 @@
 # Seats
 
+[Live demo](https://moveq-rho.vercel.app/)
+
 Seats is a small event sign-up app. Organizers create events with a fixed capacity, attendees reserve a seat or join the waitlist, and cancelling a confirmed seat automatically promotes the first person waiting.
 
 ## Setup
@@ -111,11 +113,11 @@ The following public product documentation informed the roadmap.
 7. **Review** — Check the implementation against the brief, run tests and type checks, and update the documentation.
 8. **Publish** — Prepare the source and deployment instructions, then publish when a deployment target is available.
 
-The Git history records implementation, tests and UI changes. Separate mockup files and a public deployment are not recorded in this repository.
+The Git history records implementation, tests and UI changes. Separate mockup files and the deployment timestamp are not recorded in Git. The live demo is linked above.
 
 ## Git time log
 
-These are Git author timestamps on December 20, 2026, in UTC+7. The interval between the first and last commits is **52 minutes 24 seconds**. Commit intervals do not measure active work or prove when each workflow step began.
+These are Git author timestamps on December 20, 2026, in UTC+7, through `6c94886` before this documentation update. The interval between the first and latest commits is **1 hour 34 minutes 43 seconds**. Commit intervals do not measure active work or prove when each workflow step began.
 
 | Author time (UTC+7) | Elapsed from first commit | Commit | Recorded change |
 | --- | --- | --- | --- |
@@ -128,6 +130,8 @@ These are Git author timestamps on December 20, 2026, in UTC+7. The interval bet
 | 20:03:28 | 31:23 | `871a29f` | Turn /events into a Discover page and follow the system dark theme |
 | 20:08:21 | 36:16 | `dd0faf3` | Rebuild event page: themed background, status rows and sign-up dialog |
 | 20:24:29 | 52:24 | `5fad198` | Show tickets in a popup, add to calendar, remember yours by cookie |
+| 20:55:30 | 01:23:25 | `6e7cb0d` | Move storage to libSQL so the app can run on Vercel with Turso |
+| 21:06:48 | 01:34:43 | `6c94886` | Ignore Vercel project link and local env files |
 
 ## AI usage notes
 
