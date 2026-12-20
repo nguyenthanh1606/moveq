@@ -4,7 +4,7 @@
 import { redirect } from "next/navigation";
 import { getDb } from "@/lib/db";
 import { cancel, createEvent, signUp } from "@/lib/seats";
-import { parseEventForm, parseSignupForm, type FieldErrors } from "@/lib/validate";
+import { parseEventForm, parseSignupForm, type EventKeys, type FieldErrors, type SignupKeys } from "@/lib/validate";
 
 export type FormState<K extends string> = {
   errors?: FieldErrors<K>;
@@ -16,9 +16,9 @@ const echo = <K extends string>(form: FormData, keys: K[]) =>
   Object.fromEntries(keys.map((k) => [k, String(form.get(k) ?? "")])) as Record<K, string>;
 
 export async function createEventAction(
-  _prev: FormState<"title" | "startsAt" | "capacity">,
+  _prev: FormState<EventKeys>,
   form: FormData,
-): Promise<FormState<"title" | "startsAt" | "capacity">> {
+): Promise<FormState<EventKeys>> {
   const parsed = parseEventForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values: echo(form, ["title", "startsAt", "capacity"]) };
   const id = createEvent(getDb(), parsed.value);
@@ -33,10 +33,10 @@ const SIGNUP_ERRORS = {
 
 export async function signUpAction(
   eventId: string,
-  _prev: FormState<"name" | "email">,
+  _prev: FormState<SignupKeys>,
   form: FormData,
-): Promise<FormState<"name" | "email">> {
-  const values = echo(form, ["name", "email"]);
+): Promise<FormState<SignupKeys>> {
+  const values = echo(form, ["name", "email", "phone"]);
   const parsed = parseSignupForm(form);
   if (!parsed.ok) return { errors: parsed.errors, values };
   const res = signUp(getDb(), eventId, parsed.value);

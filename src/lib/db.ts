@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS registrations (
   event_id   TEXT NOT NULL REFERENCES events(id),
   name       TEXT NOT NULL,
   email      TEXT NOT NULL,                     -- stored trimmed + lowercased
+  phone      TEXT NOT NULL,                     -- stored as digits with optional leading +
   status     TEXT NOT NULL CHECK (status IN ('confirmed', 'waitlisted', 'cancelled')),
   token_hash TEXT NOT NULL UNIQUE,
   created_at TEXT NOT NULL,
@@ -77,8 +78,8 @@ function seedIfEmpty(db: DB) {
     "INSERT INTO events (id, title, starts_at, capacity, created_at) VALUES (?, ?, ?, ?, ?)",
   );
   const insertReg = db.prepare(
-    `INSERT INTO registrations (event_id, name, email, status, token_hash, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   db.transaction(() => {
     for (const e of events) {
@@ -88,7 +89,7 @@ function seedIfEmpty(db: DB) {
         const email = `${name.split(" ")[0].toLowerCase()}.${e.id}@example.com`;
         const status = i < e.capacity ? "confirmed" : "waitlisted";
         // Seed tokens are never handed out, so these rows can't be cancelled from the UI.
-        insertReg.run(e.id, name, email, status, `seed:${e.id}:${i}`, now, now);
+        insertReg.run(e.id, name, email, `0900${100000 + i}`, status, `seed:${e.id}:${i}`, now, now);
       }
     }
   })();

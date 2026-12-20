@@ -51,16 +51,22 @@ export function createEvent(db: DB, input: { title: string; startsAt: Date; capa
   return id;
 }
 
-export function listEvents(db: DB): (EventRow & { taken: number; waiting: number })[] {
-  return db
+export type EventSummary = EventRow & { taken: number; waiting: number; firstNames: string[] };
+
+export function listEvents(db: DB): EventSummary[] {
+  const rows = db
     .prepare(
       `SELECT e.id, e.title, e.starts_at, e.capacity,
               COUNT(CASE WHEN r.status = 'confirmed' THEN 1 END)  AS taken,
-              COUNT(CASE WHEN r.status = 'waitlisted' THEN 1 END) AS waiting
+              COUNT(CASE WHEN r.status = 'waitlisted' THEN 1 END) AS waiting,
+              (SELECT group_concat(name, char(31)) FROM (
+                 SELECT name FROM registrations
+                 WHERE event_id = e.id AND status = 'confirmed' ORDER BY id LIMIT 3)) AS names
        FROM events e LEFT JOIN registrations r ON r.event_id = e.id
        GROUP BY e.id ORDER BY e.starts_at`,
     )
-    .all() as (EventRow & { taken: number; waiting: number })[];
+    .all() as (EventRow & { taken: number; waiting: number; names: string | null })[];
+  return rows.map(({ names, ...e }) => ({ ...e, firstNames: names ? names.split("\u001f") : [] }));
 }
 
 function findEvent(db: DB, id: string) {
@@ -103,7 +109,7 @@ export function getEventView(db: DB, id: string, now = new Date()): EventView | 
 export function signUp(
   db: DB,
   eventId: string,
-  input: { name: string; email: string },
+  input: { name: string; email: string; phone: string },
   now = new Date(),
 ): SignupResult {
   const email = input.email.trim().toLowerCase();
@@ -126,10 +132,10 @@ export function signUp(
     const ts = now.toISOString();
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO registrations (event_id, name, email, status, token_hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO registrations (event_id, name, email, phone, status, token_hash, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(eventId, input.name.trim(), email, status, hashToken(token), ts, ts);
+      .run(eventId, input.name.trim(), email, input.phone, status, hashToken(token), ts, ts);
 
     const position = status === "waitlisted" ? waitlistPosition(db, eventId, Number(lastInsertRowid)) : null;
     return { ok: true, token, status, position };

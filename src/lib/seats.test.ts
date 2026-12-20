@@ -7,7 +7,7 @@ const future = new Date(Date.now() + 7 * 24 * 3600 * 1000);
 let db: DB;
 
 function join(eventId: string, who: string) {
-  const res = signUp(db, eventId, { name: who, email: `${who}@example.com` });
+  const res = signUp(db, eventId, { name: who, email: `${who}@example.com`, phone: "0901234567" });
   if (!res.ok) throw new Error(`signup failed for ${who}: ${res.error}`);
   return res;
 }
@@ -33,18 +33,18 @@ describe("signUp", () => {
 
   it("rejects the same email twice (case-insensitive) but allows rejoining after cancel", () => {
     const id = createEvent(db, { title: "Meetup", startsAt: future, capacity: 5 });
-    const first = signUp(db, id, { name: "Ann", email: "ann@example.com" });
-    expect(signUp(db, id, { name: "Ann", email: " ANN@example.com " })).toEqual({ ok: false, error: "duplicate" });
+    const first = signUp(db, id, { name: "Ann", email: "ann@example.com", phone: "0901234567" });
+    expect(signUp(db, id, { name: "Ann", email: " ANN@example.com ", phone: "0901234567" })).toEqual({ ok: false, error: "duplicate" });
 
     if (!first.ok) throw new Error("expected ok");
     cancel(db, first.token);
-    expect(signUp(db, id, { name: "Ann", email: "ann@example.com" })).toMatchObject({ ok: true });
+    expect(signUp(db, id, { name: "Ann", email: "ann@example.com", phone: "0901234567" })).toMatchObject({ ok: true });
   });
 
   it("refuses signups for past or unknown events", () => {
     const id = createEvent(db, { title: "Old", startsAt: new Date(Date.now() - 1000), capacity: 5 });
-    expect(signUp(db, id, { name: "x", email: "x@example.com" })).toEqual({ ok: false, error: "closed" });
-    expect(signUp(db, "nope", { name: "x", email: "x@example.com" })).toEqual({ ok: false, error: "not_found" });
+    expect(signUp(db, id, { name: "x", email: "x@example.com", phone: "0901234567" })).toEqual({ ok: false, error: "closed" });
+    expect(signUp(db, "nope", { name: "x", email: "x@example.com", phone: "0901234567" })).toEqual({ ok: false, error: "not_found" });
   });
 });
 

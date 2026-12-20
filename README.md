@@ -38,7 +38,8 @@ npm run typecheck
 - **Waitlisted people can cancel too.** They leave the line and everyone behind them moves up. Only cancelling a *confirmed* seat promotes someone.
 - **Promotion is instant and automatic.** The promoted attendee doesn't have to accept. They see it on their ticket page. There is no email notification.
 - **Waitlist order is first come, first served**, by insertion order (an autoincrement id, not a timestamp, so two sign-ups in the same millisecond can't tie).
-- **The public page shows names only**, never emails.
+- **Sign-up asks for name, email and phone**, and all three are required. Phone accepts a Vietnamese local number (`0901 234 567`) or an international one (`+84 901 234 567`). Spaces, dots, dashes and parentheses are stripped before saving.
+- **The public page shows names only**, never emails or phone numbers.
 - **Sign-ups close when the event starts.** Past events stay visible and read-only.
 - **Capacity can't be changed after creation**, and events can't be edited or deleted. This keeps the invariant simple: a seat only frees up through a cancellation.
 - **Times use the server's timezone** for both input (`datetime-local`) and display. Set `APP_TIMEZONE` (e.g. `Asia/Ho_Chi_Minh`) to override it.
@@ -49,11 +50,12 @@ npm run typecheck
 - **SQLite via `better-sqlite3`, raw SQL, no ORM.** There are two tables, and running the app needs nothing installed. The important part is that `better-sqlite3` is synchronous and every sign-up/cancel runs in a `BEGIN IMMEDIATE` transaction. Two requests can't both read "1 seat left" and both take it: within one process the transaction can't interleave, and across processes `IMMEDIATE` takes the write lock before the seat count is read. A Postgres version would use `SELECT … FOR UPDATE` on the event row.
 - **The database enforces the rules as well as the code.** A partial unique index on `(event_id, email) WHERE status != 'cancelled'` blocks duplicate sign-ups even if application code has a bug. `CHECK` constraints cover capacity and status.
 - **Cancelled rows are kept (soft status), not deleted**, so there's an audit trail and re-joining works.
+- **One validator per form, used twice.** `src/lib/validate.ts` runs in the browser for instant feedback: a field is checked on blur, re-checked while you fix it, and an invalid submit is blocked. The same code runs again in the server action, which is the real trust boundary, so the client and server can't disagree.
 - **Domain logic lives in `src/lib/seats.ts`** and takes the DB handle as an argument. The tests run against an in-memory SQLite database with the real schema, with no mocks.
 
 ## Tests and why these
 
-All in `src/lib/seats.test.ts`. They target the seat-allocation rules because a bug there is invisible in the UI but costly in real life: overbooking a room, or someone losing a seat they were promised.
+`src/lib/seats.test.ts` targets the seat-allocation rules because a bug there is invisible in the UI but costly in real life: overbooking a room, or someone losing a seat they were promised.
 
 - Confirm until full, then waitlist with the correct position.
 - Cancel a confirmed seat → the **first** waitlisted person is promoted, and the rest move up.
@@ -63,7 +65,13 @@ All in `src/lib/seats.test.ts`. They target the seat-allocation rules because a 
 - No sign-ups on past or unknown events.
 - **Invariant test:** 300 random sign-ups and cancels. After every step, confirmed ≤ capacity, and nobody is waiting while a seat is free.
 
-Not tested: UI components and validation messages. I checked those by hand in the browser.
+`src/lib/validate.test.ts` covers every field rule: phone formats accepted and rejected, trimming and normalisation, past and far-future dates, and non-integer, zero and oversized capacity. It runs in both the browser and the server, so one bug there shows up in two places.
+
+Not tested automatically: UI components. I checked them by hand in the browser.
+
+## Extra feature: share with QR code
+
+Every event card and event page has a **Share** button. It opens a dialog with the event link (one-click copy) and a QR code. I picked this because small events usually get promoted in person or on a printed poster, where scanning beats typing a URL. It's also cheap: one small dependency (`qrcode`) and no backend changes.
 
 ## Not done / next steps
 

@@ -1,22 +1,23 @@
-// Client form for creating an event, showing server-side validation errors inline.
+// Client form for creating an event, validated as you type and again on the server.
 "use client";
 
 import { useActionState } from "react";
 import { createEventAction, type FormState } from "@/app/actions";
 import { Field } from "@/components/ui";
-
-type Keys = "title" | "startsAt" | "capacity";
+import { useValidation } from "@/components/use-validation";
+import { parseEventForm, type EventKeys } from "@/lib/validate";
 
 export function CreateEventForm() {
-  const [state, action, pending] = useActionState(createEventAction, {} as FormState<Keys>);
+  const [state, action, pending] = useActionState(createEventAction, {} as FormState<EventKeys>);
+  const { error, formProps } = useValidation((f) => parseEventForm(f), state.errors);
   return (
-    <form action={action} className="mt-8 space-y-5" noValidate>
+    <form action={action} {...formProps} className="mt-8 space-y-5">
       <Field
         label="Event name"
         name="title"
         placeholder="Design Crit Night"
         defaultValue={state.values?.title}
-        error={state.errors?.title}
+        error={error("title")}
         maxLength={120}
         required
         autoFocus
@@ -26,7 +27,7 @@ export function CreateEventForm() {
         name="startsAt"
         type="datetime-local"
         defaultValue={state.values?.startsAt}
-        error={state.errors?.startsAt}
+        error={error("startsAt")}
         required
       />
       <Field
@@ -36,9 +37,10 @@ export function CreateEventForm() {
         inputMode="numeric"
         min={1}
         max={10000}
+        step={1}
         placeholder="20"
         defaultValue={state.values?.capacity}
-        error={state.errors?.capacity}
+        error={error("capacity")}
         required
       />
       <button
