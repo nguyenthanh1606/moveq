@@ -5,3 +5,5 @@ next-env.d.ts
 data/
 .DS_Store
 *.pdf
+.vercel
+.env*
