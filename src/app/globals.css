@@ -96,9 +96,4 @@ h1, h2 { text-wrap: balance; }
   }
   dialog[open] { animation: pop 0.22s cubic-bezier(0.22, 1, 0.36, 1); }
   dialog[open]::backdrop { animation: fade 0.22s ease-out; }
-  ::view-transition-old(root),
-  ::view-transition-new(root) { animation-duration: 0.2s; }
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
 }
