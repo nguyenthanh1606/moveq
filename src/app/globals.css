@@ -25,3 +25,12 @@ h1, h2 { text-wrap: balance; }
     radial-gradient(60rem 22rem at 50% -6rem, hsl(var(--hue) 85% 82% / 0.55), transparent 70%),
     var(--color-canvas);
 }
+
+/* Gentle drift for the landing-page posters; skipped when the user prefers reduced motion. */
+@keyframes drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-10px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .drift { animation: drift 5s ease-in-out infinite alternate; }
+}

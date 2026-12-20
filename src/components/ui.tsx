@@ -31,6 +31,61 @@ export function Cover({ id, title, size = "lg" }: { id: string; title: string; s
   );
 }
 
+/**
+ * Framed poster for the landing page. Four layouts rotate by index so the wall of posters
+ * doesn't look like one template repeated.
+ */
+export function Poster({ id, title, kicker, variant }: { id: string; title: string; kicker: string; variant: number }) {
+  // Step the hue by slot so neighbouring posters never share a colour, even when ids hash close together.
+  const h = (hueOf(id) + variant * 67) % 360;
+  const v = variant % 4;
+  const inner =
+    v === 0 ? (
+      <div
+        className="flex size-full flex-col justify-end p-[8cqw]"
+        style={{
+          background: `radial-gradient(circle at 75% 20%, hsl(${(h + 40) % 360} 95% 78%), transparent 55%), hsl(${h} 70% 48%)`,
+        }}
+      >
+        <p className="text-[6cqw] font-medium tracking-wider text-white/80 uppercase">{kicker}</p>
+        <p className="text-[13cqw] leading-[0.95] font-bold tracking-tight text-white uppercase">{title}</p>
+      </div>
+    ) : v === 1 ? (
+      <div className="flex size-full flex-col justify-between p-[8cqw]" style={{ background: `hsl(${h} 80% 88%)` }}>
+        <p className="text-[15cqw] leading-[0.9] font-black tracking-[-0.04em]" style={{ color: `hsl(${h} 60% 25%)` }}>
+          {title}
+        </p>
+        <p className="font-mono text-[6cqw]" style={{ color: `hsl(${h} 40% 35%)` }}>
+          {kicker}
+        </p>
+      </div>
+    ) : v === 2 ? (
+      <div className="flex size-full flex-col items-center justify-center bg-[#161618] p-[8cqw] text-center">
+        <p className="text-[6cqw] tracking-[0.3em] uppercase" style={{ color: `hsl(${h} 90% 70%)` }}>
+          {kicker}
+        </p>
+        <p className="mt-[3cqw] text-[12cqw] leading-none font-semibold text-white italic">{title}</p>
+      </div>
+    ) : (
+      <div
+        className="flex size-full flex-col justify-end p-[8cqw]"
+        style={{
+          background: `repeating-linear-gradient(135deg, hsl(${h} 85% 60%) 0 8cqw, hsl(${(h + 25) % 360} 90% 66%) 8cqw 16cqw)`,
+        }}
+      >
+        <p className="w-fit bg-white px-[3cqw] py-[1.5cqw] text-[11cqw] leading-none font-extrabold tracking-tight uppercase">
+          {title}
+        </p>
+        <p className="mt-[2cqw] w-fit bg-ink px-[3cqw] py-[1cqw] font-mono text-[5.5cqw] text-white">{kicker}</p>
+      </div>
+    );
+  return (
+    <div className="rounded-[14%] bg-white p-[5%] shadow-[0_12px_40px_rgba(0,0,0,0.10)] ring-1 ring-black/5">
+      <div className="@container aspect-square overflow-hidden rounded-[10%]">{inner}</div>
+    </div>
+  );
+}
+
 export function DateChip({ iso }: { iso: string }) {
   const w = when(iso);
   return (

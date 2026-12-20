@@ -21,7 +21,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             seats<span className="text-faint">*</span>
           </Link>
           <nav className="flex items-center gap-1 text-sm font-medium">
-            <Link href="/" className="rounded-full px-3 py-1.5 text-muted transition hover:text-ink">
+            <Link href="/events" className="rounded-full px-3 py-1.5 text-muted transition hover:text-ink">
               Events
             </Link>
             <Link

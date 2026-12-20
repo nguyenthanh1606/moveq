@@ -16,7 +16,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. On first start, the SQLite database is created at `data/seats.db` and
+Open http://localhost:3000 for the landing page, or /events for the list. On first start, the SQLite database is created at `data/seats.db` and
 seeded with four events: one with seats left, one full with a waitlist, one mostly empty, and one in
 the past. Delete the `data/` folder to start fresh.
 
