@@ -1,0 +1,27 @@
+/* Global styles: Tailwind v4 plus the app's few design tokens. */
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-ink: #131517;
+  --color-muted: #737577;
+  --color-faint: #b3b5b7;
+  --color-line: #e8e8e6;
+  --color-canvas: #f4f4f2;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2 { text-wrap: balance; }
+
+/* Per-event tint at the top of the page, driven by --hue set inline. */
+.event-glow {
+  background:
+    radial-gradient(60rem 22rem at 50% -6rem, hsl(var(--hue) 85% 82% / 0.55), transparent 70%),
+    var(--color-canvas);
+}

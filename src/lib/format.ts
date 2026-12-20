@@ -1,0 +1,32 @@
+// Display helpers: dates in the app timezone and a stable per-event accent color.
+const TZ = process.env.APP_TIMEZONE || undefined; // undefined = server's local timezone
+
+const fmt = (opts: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-US", { timeZone: TZ, ...opts });
+const longDate = fmt({ weekday: "long", month: "long", day: "numeric" });
+const shortDate = fmt({ weekday: "short", month: "short", day: "numeric" });
+const time = fmt({ hour: "numeric", minute: "2-digit" });
+const month = fmt({ month: "short" });
+const day = fmt({ day: "numeric" });
+
+export function when(iso: string) {
+  const d = new Date(iso);
+  return {
+    long: longDate.format(d),
+    short: shortDate.format(d),
+    time: time.format(d),
+    month: month.format(d).toUpperCase(),
+    day: day.format(d),
+  };
+}
+
+/** Hue 0-359 derived from the event id, so each event keeps its own color. */
+export function hueOf(id: string) {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h % 360;
+}
+
+export function initials(name: string) {
+  const parts = name.trim().split(/\s+/);
+  return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+}
