@@ -41,7 +41,7 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <span className="grid size-11 place-items-center rounded-lg bg-white ring-1 ring-line">
+              <span className="grid size-11 place-items-center rounded-lg bg-surface ring-1 ring-line">
                 <SeatIcon />
               </span>
               <div>
@@ -55,8 +55,8 @@ export default async function EventPage({ params }: { params: Promise<{ id: stri
             </div>
           </div>
 
-          <section className="mt-7 overflow-hidden rounded-xl bg-white/80 ring-1 ring-line backdrop-blur">
-            <h2 className="border-b border-line bg-black/[0.02] px-4 py-2.5 text-sm font-medium text-muted">
+          <section className="mt-7 overflow-hidden rounded-xl bg-surface/80 ring-1 ring-line backdrop-blur">
+            <h2 className="border-b border-line bg-ink/[0.02] px-4 py-2.5 text-sm font-medium text-muted">
               Registration
             </h2>
             <div className="p-4">
@@ -100,7 +100,7 @@ function Status({ view: { seatsLeft, waitlist, isPast } }: { view: EventView }) 
 function StatusLine({ title, body, tone }: { title: string; body: string; tone?: "warn" }) {
   return (
     <div className="mb-4">
-      <p className={`font-medium ${tone === "warn" ? "text-amber-700" : ""}`}>{title}</p>
+      <p className={`font-medium ${tone === "warn" ? "text-warn" : ""}`}>{title}</p>
       <p className="text-sm text-muted">{body}</p>
     </div>
   );

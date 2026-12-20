@@ -35,7 +35,7 @@ export default async function TicketPage({
 
         <Link
           href={`/events/${event.id}`}
-          className="mt-8 flex items-center gap-4 rounded-xl bg-white/80 p-3 ring-1 ring-line transition hover:bg-white"
+          className="mt-8 flex items-center gap-4 rounded-xl bg-surface/80 p-3 ring-1 ring-line transition hover:bg-surface"
         >
           <Cover id={event.id} title={event.title} size="sm" />
           <div className="min-w-0 flex-1">
@@ -49,7 +49,7 @@ export default async function TicketPage({
 
         {ticket.status !== "cancelled" && (
           <>
-            <div className="mt-6 rounded-xl bg-white/80 p-4 ring-1 ring-line">
+            <div className="mt-6 rounded-xl bg-surface/80 p-4 ring-1 ring-line">
               <p className="text-sm font-medium">Keep this link</p>
               <p className="mt-0.5 text-sm text-muted">
                 It&rsquo;s the only way to check your spot or cancel. Anyone with it can cancel for you.
@@ -89,7 +89,7 @@ function Headline({ ticket, isNew }: { ticket: Ticket; isNew: boolean }) {
   if (ticket.status === "confirmed") {
     return (
       <>
-        <p className="text-sm font-medium text-emerald-700">{isNew ? "Confirmed" : "Still confirmed"}</p>
+        <p className="text-sm font-medium text-ok">{isNew ? "Confirmed" : "Still confirmed"}</p>
         <h1 className="mt-1 text-3xl font-semibold tracking-tight">You&rsquo;re in, {ticket.name.split(" ")[0]}.</h1>
         <p className="mt-2 text-muted">Your seat is reserved. See you there.</p>
       </>
@@ -97,7 +97,7 @@ function Headline({ ticket, isNew }: { ticket: Ticket; isNew: boolean }) {
   }
   return (
     <>
-      <p className="text-sm font-medium text-amber-700">On the waitlist</p>
+      <p className="text-sm font-medium text-warn">On the waitlist</p>
       <h1 className="mt-1 flex items-baseline gap-3 text-3xl font-semibold tracking-tight">
         You&rsquo;re <span className="font-mono text-5xl tabular-nums">#{ticket.position}</span> in line.
       </h1>

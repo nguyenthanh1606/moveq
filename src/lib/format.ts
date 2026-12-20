@@ -26,6 +26,15 @@ export function when(iso: string) {
   };
 }
 
+/** "Today, 7:00 PM" / "Tomorrow, 7:00 PM" / "Wed, Dec 23, 7:00 PM". */
+export function relativeWhen(iso: string, now = new Date()) {
+  const w = when(iso);
+  const today = when(now.toISOString()).key;
+  const tomorrow = when(new Date(now.getTime() + 24 * 3600 * 1000).toISOString()).key;
+  const day = w.key === today ? "Today" : w.key === tomorrow ? "Tomorrow" : w.short;
+  return `${day}, ${w.time}`;
+}
+
 /** Hue 0-359 derived from the event id, so each event keeps its own color. */
 export function hueOf(id: string) {
   let h = 0;

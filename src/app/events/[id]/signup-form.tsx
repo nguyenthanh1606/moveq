@@ -49,13 +49,13 @@ export function SignUpForm({ eventId, cta }: { eventId: string; cta: string }) {
       </div>
       <p className="text-xs text-muted">Your email and phone stay private. Other guests only see your name.</p>
       {state.message && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">
           {state.message}
         </p>
       )}
       <button
         disabled={pending}
-        className="w-full rounded-lg bg-ink py-3 font-medium text-white transition hover:bg-ink/85 disabled:opacity-60"
+        className="w-full rounded-lg bg-ink py-3 font-medium text-on-ink transition hover:bg-ink/85 disabled:opacity-60"
       >
         {pending ? "Saving…" : cta}
       </button>

@@ -39,7 +39,7 @@ export function ShareButton({
           type="button"
           onClick={open}
           aria-label={`Share ${title}`}
-          className="grid size-8 place-items-center rounded-full text-muted transition hover:bg-black/[0.06] hover:text-ink"
+          className="grid size-8 place-items-center rounded-full text-muted transition hover:bg-ink/[0.06] hover:text-ink"
         >
           <ShareIcon />
         </button>
@@ -47,7 +47,7 @@ export function ShareButton({
         <button
           type="button"
           onClick={open}
-          className="inline-flex items-center gap-1.5 rounded-full bg-black/[0.05] px-3 py-1.5 text-sm font-medium text-ink/80 transition hover:bg-black/[0.09] hover:text-ink"
+          className="inline-flex items-center gap-1.5 rounded-full bg-ink/[0.05] px-3 py-1.5 text-sm font-medium text-ink/80 transition hover:bg-ink/[0.09] hover:text-ink"
         >
           <ShareIcon /> Share
         </button>
@@ -57,7 +57,7 @@ export function ShareButton({
         ref={dialog}
         aria-labelledby="share-title"
         onClick={(e) => e.target === dialog.current && dialog.current.close()}
-        className="m-auto w-[min(92vw,380px)] rounded-2xl bg-white p-0 shadow-2xl ring-1 ring-black/5 backdrop:bg-black/30 backdrop:backdrop-blur-[2px]"
+        className="m-auto w-[min(92vw,380px)] rounded-2xl bg-surface p-0 shadow-2xl ring-1 ring-ink/10 backdrop:bg-black/40 backdrop:backdrop-blur-[2px]"
       >
         <div className="p-5">
           <div className="flex items-start justify-between gap-4">
@@ -71,7 +71,7 @@ export function ShareButton({
               type="button"
               onClick={() => dialog.current?.close()}
               aria-label="Close"
-              className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-black/[0.06] hover:text-ink"
+              className="grid size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-ink/[0.06] hover:text-ink"
             >
               ✕
             </button>
@@ -87,12 +87,12 @@ export function ShareButton({
                 dangerouslySetInnerHTML={{ __html: qr }}
               />
             ) : (
-              <div className="size-full animate-pulse rounded-lg bg-black/[0.04]" />
+              <div className="size-full animate-pulse rounded-lg bg-ink/[0.04]" />
             )}
           </div>
           <p className="mt-2 text-center text-xs text-muted">Scan to open on a phone</p>
 
-          <div className="mt-5 flex items-center gap-2 rounded-lg bg-black/[0.04] p-1.5 pl-3">
+          <div className="mt-5 flex items-center gap-2 rounded-lg bg-ink/[0.04] p-1.5 pl-3">
             <input
               readOnly
               value={url}
@@ -103,7 +103,7 @@ export function ShareButton({
             <button
               type="button"
               onClick={copy}
-              className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-white transition hover:bg-ink/85"
+              className="shrink-0 rounded-md bg-ink px-3 py-1.5 text-sm font-medium text-on-ink transition hover:bg-ink/85"
             >
               {copied ? "Copied ✓" : "Copy"}
             </button>

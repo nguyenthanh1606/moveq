@@ -45,7 +45,7 @@ export function CreateEventForm() {
       />
       <button
         disabled={pending}
-        className="w-full rounded-lg bg-ink py-3 font-medium text-white transition hover:bg-ink/85 disabled:opacity-60"
+        className="w-full rounded-lg bg-ink py-3 font-medium text-on-ink transition hover:bg-ink/85 disabled:opacity-60"
       >
         {pending ? "Creating…" : "Create event"}
       </button>

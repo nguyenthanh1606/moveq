@@ -47,7 +47,7 @@ export default function Landing() {
   });
 
   return (
-    <div className="-mt-14 overflow-hidden bg-white pt-14">
+    <div className="-mt-14 overflow-hidden bg-surface pt-14">
       <section className="relative isolate flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-5 py-16">
         {/* Desktop: posters scattered around the headline. */}
         <div className="absolute inset-0 -z-10 hidden lg:block">
@@ -67,7 +67,7 @@ export default function Landing() {
             );
           })}
           {/* Fade the posters out toward the bottom edge, like a page that keeps going. */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-white" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-surface" />
         </div>
 
         {/* Mobile: a small fanned stack instead. */}
@@ -100,7 +100,7 @@ export default function Landing() {
         </p>
         <Link
           href="/events/new"
-          className="mt-9 rounded-full bg-ink px-6 py-3.5 text-lg font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-ink/90"
+          className="mt-9 rounded-full bg-ink px-6 py-3.5 text-lg font-medium text-on-ink shadow-[0_8px_24px_rgba(0,0,0,0.18)] transition hover:-translate-y-0.5 hover:bg-ink/90"
         >
           Create your event
         </Link>

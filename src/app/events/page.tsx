@@ -1,9 +1,9 @@
-// Events list: grouped by day on a vertical timeline, with an Upcoming / Past switch.
+// Discover page: soonest events up top, then every event on a dated timeline with an Upcoming / Past switch.
 import Link from "next/link";
 import { ShareButton } from "@/components/share-dialog";
 import { Avatar, Cover } from "@/components/ui";
 import { getDb } from "@/lib/db";
-import { when } from "@/lib/format";
+import { relativeWhen, when } from "@/lib/format";
 import { listEvents, type EventSummary } from "@/lib/seats";
 
 export const dynamic = "force-dynamic";
@@ -23,11 +23,45 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     else days.push({ key, iso: e.starts_at, events: [e] });
   }
 
+  // Featured = the next few events that still take sign-ups, soonest first.
+  const featured = past ? [] : events.slice(0, 4);
+
   return (
-    <main className="mx-auto max-w-[820px] px-5 pt-8 pb-24">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-[2rem] font-semibold tracking-tight">Events</h1>
-        <nav aria-label="Period" className="flex rounded-lg bg-black/[0.05] p-0.5 text-sm font-medium">
+    <main className="mx-auto max-w-[820px] px-5 pt-10 pb-24">
+      <h1 className="text-[2rem] font-semibold tracking-tight">Discover events</h1>
+      <p className="mt-2 max-w-xl text-lg text-muted">
+        Small meetups with real seats. Grab one while it&rsquo;s open, or join the line — it moves on its own.
+      </p>
+
+      {featured.length > 0 && (
+        <section className="mt-12 border-b border-line pb-10" aria-labelledby="featured">
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <h2 id="featured" className="text-xl font-semibold tracking-tight">
+                Happening soon
+              </h2>
+              <p className="text-lg text-faint">Next {featured.length === 1 ? "event" : `${featured.length} events`}</p>
+            </div>
+            <a
+              href="#all-events"
+              className="rounded-lg bg-ink/[0.05] px-3 py-1.5 text-sm font-medium text-muted transition hover:bg-ink/[0.09] hover:text-ink"
+            >
+              View all →
+            </a>
+          </div>
+          <ul className="mt-6 grid gap-x-8 gap-y-6 sm:grid-cols-2">
+            {featured.map((e) => (
+              <li key={e.id}>
+                <FeaturedRow event={e} now={now} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div id="all-events" className="mt-12 flex scroll-mt-6 items-center justify-between gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">All events</h2>
+        <nav aria-label="Period" className="flex rounded-lg bg-ink/[0.05] p-0.5 text-sm font-medium">
           {[
             { label: "Upcoming", href: "/events", active: !past },
             { label: "Past", href: "/events?period=past", active: past },
@@ -36,7 +70,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               key={t.label}
               href={t.href}
               aria-current={t.active ? "page" : undefined}
-              className={`rounded-md px-3 py-1 transition ${t.active ? "bg-white text-ink shadow-sm" : "text-muted hover:text-ink"}`}
+              className={`rounded-md px-3 py-1 transition ${t.active ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}
             >
               {t.label}
             </Link>
@@ -54,6 +88,26 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         </ol>
       )}
     </main>
+  );
+}
+
+function FeaturedRow({ event: e, now }: { event: EventSummary; now: Date }) {
+  const left = e.capacity - e.taken;
+  return (
+    <Link href={`/events/${e.id}`} className="group flex items-center gap-4">
+      <div className="w-[88px] shrink-0 transition group-hover:scale-[1.03]">
+        <Cover id={e.id} title={e.title} size="thumb" />
+      </div>
+      <div className="min-w-0">
+        <p className="text-sm text-muted">{relativeWhen(e.starts_at, now)}</p>
+        <p className="line-clamp-2 font-semibold leading-snug group-hover:underline group-hover:underline-offset-4">
+          {e.title}
+        </p>
+        <p className={`mt-0.5 truncate text-sm ${left > 0 ? "text-muted" : "text-warn"}`}>
+          {left > 0 ? `${left} of ${e.capacity} seats left` : `Full · ${e.waiting} waiting`}
+        </p>
+      </div>
+    </Link>
   );
 }
 
@@ -86,7 +140,7 @@ function DayGroup({ iso, events, last, past }: { iso: string; events: EventSumma
 function EventCard({ event: e, past }: { event: EventSummary; past: boolean }) {
   const w = when(e.starts_at);
   return (
-    <article className="group relative flex gap-4 rounded-xl bg-white/80 p-4 ring-1 ring-line transition hover:bg-white hover:shadow-[0_2px_12px_rgba(0,0,0,0.05)]">
+    <article className="group relative flex gap-4 rounded-xl bg-surface/80 p-4 ring-1 ring-line transition hover:bg-surface hover:shadow-[0_2px_12px_rgba(0,0,0,0.05)]">
       <div className="min-w-0 flex-1">
         <p className="text-sm text-muted">{w.time}</p>
         <h3 className="mt-0.5 text-lg leading-snug font-semibold tracking-tight">
@@ -100,7 +154,7 @@ function EventCard({ event: e, past }: { event: EventSummary; past: boolean }) {
           {e.firstNames.length > 0 && (
             <span className="flex -space-x-1">
               {e.firstNames.map((n, i) => (
-                <span key={i} className="rounded-full ring-2 ring-white">
+                <span key={i} className="rounded-full ring-2 ring-surface">
                   <Avatar name={n} seed={`${e.id}${i}`} size="sm" />
                 </span>
               ))}
@@ -135,9 +189,9 @@ function SeatsBadge({ event: e }: { event: EventSummary }) {
 
 function Badge({ tone, children }: { tone: "ok" | "warn" | "muted"; children: React.ReactNode }) {
   const tones = {
-    ok: "bg-emerald-50 text-emerald-700",
-    warn: "bg-amber-50 text-amber-700",
-    muted: "bg-black/[0.05] text-muted",
+    ok: "bg-ok-bg text-ok",
+    warn: "bg-warn-bg text-warn",
+    muted: "bg-ink/[0.05] text-muted",
   };
   return <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${tones[tone]}`}>{children}</span>;
 }
@@ -145,7 +199,7 @@ function Badge({ tone, children }: { tone: "ok" | "warn" | "muted"; children: Re
 function EmptyState({ past }: { past: boolean }) {
   return (
     <div className="mt-16 flex flex-col items-center text-center">
-      <div className="grid size-14 place-items-center rounded-2xl bg-black/[0.05] text-2xl" aria-hidden>
+      <div className="grid size-14 place-items-center rounded-2xl bg-ink/[0.05] text-2xl" aria-hidden>
         🗓
       </div>
       <h2 className="mt-4 text-lg font-semibold">{past ? "No past events" : "No upcoming events"}</h2>
@@ -155,7 +209,7 @@ function EmptyState({ past }: { past: boolean }) {
       {!past && (
         <Link
           href="/events/new"
-          className="mt-5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-ink/85"
+          className="mt-5 rounded-lg bg-ink px-4 py-2 text-sm font-medium text-on-ink hover:bg-ink/85"
         >
           Create event
         </Link>
